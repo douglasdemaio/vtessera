@@ -62,8 +62,15 @@ permissions:
   contents: read
   issues: read
   pull-requests: read
-engine: claude
-model: claude-sonnet-5
+engine:
+  id: claude
+  model: kimi-k3.1-pro
+  env:
+    ANTHROPIC_BASE_URL: https://opencode.ai/inference/go/anthropic
+    ANTHROPIC_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+    ANTHROPIC_DEFAULT_OPUS_MODEL: kimi-k3.1-pro
+    ANTHROPIC_DEFAULT_SONNET_MODEL: kimi-k3.1-pro
+    ANTHROPIC_DEFAULT_HAIKU_MODEL: claude-haiku-5-5
 tools:
   bash: true
   github:
@@ -74,6 +81,7 @@ network:
   allowed:
     - defaults
     - go
+    - opencode.ai
 steps:
   - name: Set up Go toolchain
     id: go
