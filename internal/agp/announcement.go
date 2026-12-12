@@ -233,13 +233,7 @@ func actionSlug(description string) string {
 		return !(r >= 'a' && r <= 'z') && !(r >= '0' && r <= '9')
 	})
 	const maxWords = 4
-	parts := make([]string, 0, maxWords)
-	for _, word := range words {
-		if len(parts) == maxWords {
-			break
-		}
-		parts = append(parts, word)
-	}
+	parts := words[:min(len(words), maxWords)]
 	action := slug(strings.Join(parts, "-"))
 	if action == "" {
 		return "offer"
