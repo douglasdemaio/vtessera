@@ -704,3 +704,28 @@ func TestAKeyRetiredByRotationKeepsAttestationsVerifying(t *testing.T) {
 		t.Error("an attestation from a key the marketplace never published must be refused")
 	}
 }
+
+func TestAKeyRetiredByRotationKeepsProbeAttestationsVerifying(t *testing.T) {
+	agent := newKey(t)
+	current := newKey(t)
+	retired := newKey(t)
+	at := time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC)
+	probe := attest.Probe{
+		AgentID: agent.PublicKeyBase58(), Target: "https://agent.example.com:8443/probe",
+		CheckedAt: at,
+		Results:   []attest.ProbeResult{{Capability: "summarize:document", Status: "pass"}},
+	}
+
+	oldSig, err := retired.SignProbe(probe, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trusted := []string{current.PublicKeyBase58(), retired.PublicKeyBase58()}
+
+	if err := attest.VerifyProbeAttestedByAny(probe, oldSig, trusted); err != nil {
+		t.Fatalf("a probe attestation made before rotation must verify once the old key is trusted: %v", err)
+	}
+	if err := attest.VerifyProbeAttestedByAny(probe, oldSig, []string{current.PublicKeyBase58()}); err == nil {
+		t.Error("a probe attestation must be refused when its key is not in the trusted set")
+	}
+}
