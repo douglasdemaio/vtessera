@@ -71,6 +71,12 @@ engine:
     ANTHROPIC_DEFAULT_OPUS_MODEL: kimi-k3.1-pro
     ANTHROPIC_DEFAULT_SONNET_MODEL: kimi-k3.1-pro
     ANTHROPIC_DEFAULT_HAIKU_MODEL: claude-haiku-5-5
+models:
+  default-ai-credits-pricing:
+    input: 2.0
+    output: 10.0
+    cache_read: 0.2
+    cache_write: 2.0
 tools:
   bash: true
   github:
