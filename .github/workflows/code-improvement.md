@@ -9,7 +9,7 @@ on:
   schedule: daily on weekdays
   push:
     branches: [main]
-  skip-if-match: 'is:issue is:open "gh-aw-workflow-id: code-improvement" in:body'
+  skip-if-match: 'is:issue is:open label:code-improvement-paused'
   steps:
     - name: Skip scheduled runs when too many workflow PRs are open
       id: pr_pressure
@@ -31,22 +31,31 @@ on:
         GH_TOKEN: ${{ github.token }}
       run: |
         set -uo pipefail
+        skip=""
         n=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
-              --search '"gh-aw-workflow-id: code-improvement" in:body' \
+              --label code-improvement-paused \
               --json number --jq 'length' 2>/dev/null || echo 0)
         case "$n" in ''|*[!0-9]*) n=0 ;; esac
         if [ "$n" -gt 0 ]; then
+          skip="paused by an open issue labeled code-improvement-paused"
+        fi
+        m=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
+              --json title --jq '[.[] | select(.title | startswith("code-improvement:"))] | length' 2>/dev/null || echo 0)
+        case "$m" in ''|*[!0-9]*) m=0 ;; esac
+        if [ "$m" -ge 2 ]; then
+          skip="paused by $m open code-improvement PRs (ceiling 2)"
+        fi
+        if [ -n "$skip" ]; then
           {
             echo "## Skipped — no work performed"
             echo
-            echo "An open issue carries the \`gh-aw-workflow-id: code-improvement\` marker, so"
-            echo "this run stopped before the agent started. **This run did nothing.**"
+            echo "This run stopped before the agent started: $skip. **This run did nothing.**"
             echo
-            echo "The green conclusion is a skip, not a pass. Close the marker issue to unblock."
+            echo "The green conclusion is a skip, not a pass. Clear the pause condition to unblock."
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "::warning title=Skipped, no work performed::An open marker issue blocked this run before the agent started. The green conclusion is not a pass."
+          echo "::warning title=Skipped, no work performed::This run stopped before the agent started ($skip). The green conclusion is not a pass."
         else
-          echo "no skip marker present; run proceeded"
+          echo "no skip condition present; run proceeded"
         fi
 if: needs.pre_activation.outputs.pr_pressure_result == 'success'
 permissions:
