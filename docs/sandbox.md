@@ -32,7 +32,7 @@ because there is nothing to move.
 | Rate limits | on by default | on by default — same flags, same defaults |
 | Admin routes | `--admin-token` / `--admin-operators` | **unregistered**: no token, so the routes 404 rather than 403 |
 | Machines / volume | 1 machine, 1 GB, kept warm, 5 daily snapshots | 1 machine, 1 GB, kept warm, **no snapshots** |
-| `verificationKey` | must never change | **changes on every reset**, and that is the announcement |
+| `verificationKey` | stable across deploys; changes only on deliberate key rotation | **changes on every reset**, and that is the announcement |
 | Reset | never — losing the key is a new identity | weekly, `make sandbox-reset` |
 
 ### Why the caps are $1,000,000 and not off
