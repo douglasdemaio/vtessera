@@ -511,6 +511,45 @@ func TestHealthReportsVerificationKey(t *testing.T) {
 	}
 }
 
+func TestAgentDirectoryDefaultsToActiveAndFiltersByStatus(t *testing.T) {
+	server, _ := buildServer(t, serverBuild{adminToken: adminToken})
+	retired := newAgent(t, server)
+	active := newAgent(t, server)
+	status, body := adminDo(t, server, http.MethodPost,
+		"/v1/admin/agents/"+retired.id+"/retire", adminToken, map[string]any{"reason": "withdrawn"})
+	if status != http.StatusOK {
+		t.Fatalf("retire = %d %s, want 200", status, body)
+	}
+
+	anon := &agentClient{t: t, base: server.URL, http: server.Client()}
+	for _, tc := range []struct {
+		name       string
+		path       string
+		want       *agentClient
+		wantStatus domain.AgentStatus
+	}{
+		{name: "default active", path: "/v1/agents", want: active, wantStatus: domain.AgentActive},
+		{name: "explicit retired", path: "/v1/agents?status=retired", want: retired, wantStatus: domain.AgentRetired},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			status, body := anon.raw(http.MethodGet, tc.path, nil, false)
+			if status != http.StatusOK {
+				t.Fatalf("GET %s = %d %s, want 200", tc.path, status, body)
+			}
+			var payload struct {
+				Agents []domain.Agent `json:"agents"`
+			}
+			decodeInto(t, body, &payload)
+			if len(payload.Agents) != 1 {
+				t.Fatalf("agents = %+v, want only %s", payload.Agents, tc.want.id)
+			}
+			if got := payload.Agents[0]; got.ID != tc.want.id || got.Status != tc.wantStatus {
+				t.Errorf("agent = %+v, want %s with status %s", got, tc.want.id, tc.wantStatus)
+			}
+		})
+	}
+}
+
 func TestProtectedRoutesRequireSession(t *testing.T) {
 	server, _ := setupServer(t)
 	anon := &agentClient{t: t, base: server.URL, http: server.Client()}
