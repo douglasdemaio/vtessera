@@ -128,10 +128,8 @@ func (l *rateLimiter) evictLocked(now time.Time) {
 func clientAddress(r *http.Request, header string) string {
 	if header != "" {
 		if v := strings.TrimSpace(r.Header.Get(header)); v != "" {
-			if i := strings.IndexByte(v, ','); i >= 0 {
-				v = strings.TrimSpace(v[:i])
-			}
-			if v != "" {
+			v, _, _ = strings.Cut(v, ",")
+			if v = strings.TrimSpace(v); v != "" {
 				return v
 			}
 		}
