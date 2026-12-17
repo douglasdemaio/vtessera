@@ -85,31 +85,33 @@ func (a Amount) IsZero() bool {
 func (a Amount) Cmp(b Amount) int {
 	ai, af, _ := strings.Cut(a.value, ".")
 	bi, bf, _ := strings.Cut(b.value, ".")
-	scale := max(len(af), len(bf))
-	width := max(len(ai), len(bi))
-	at := align(ai, af, width, scale)
-	bt := align(bi, bf, width, scale)
-	switch {
-	case at > bt:
+	ai = strings.TrimLeft(ai, "0")
+	bi = strings.TrimLeft(bi, "0")
+	if len(ai) != len(bi) {
+		if len(ai) < len(bi) {
+			return -1
+		}
 		return 1
-	case at < bt:
-		return -1
-	default:
-		return 0
 	}
-}
-
-func align(integer, fraction string, width, scale int) string {
-	var b strings.Builder
-	for i := len(integer); i < width; i++ {
-		b.WriteByte('0')
+	if cmp := strings.Compare(ai, bi); cmp != 0 {
+		return cmp
 	}
-	b.WriteString(integer)
-	b.WriteString(fraction)
-	for i := len(fraction); i < scale; i++ {
-		b.WriteByte('0')
+	for i := 0; i < max(len(af), len(bf)); i++ {
+		ad, bd := byte('0'), byte('0')
+		if i < len(af) {
+			ad = af[i]
+		}
+		if i < len(bf) {
+			bd = bf[i]
+		}
+		if ad > bd {
+			return 1
+		}
+		if ad < bd {
+			return -1
+		}
 	}
-	return b.String()
+	return 0
 }
 
 func (a Amount) BaseUnits(decimals int) (uint64, error) {

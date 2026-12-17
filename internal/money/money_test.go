@@ -91,6 +91,29 @@ func TestCmp(t *testing.T) {
 			t.Errorf("%s.Cmp(%s) = %d, want %d", c.a, c.b, got, c.want)
 		}
 	}
+	if got := (Amount{}).Cmp(MustParse("0")); got != 0 {
+		t.Errorf("zero value Cmp(0) = %d, want 0", got)
+	}
+}
+
+var benchmarkCmpResult int
+
+func BenchmarkAmountCmp(b *testing.B) {
+	amounts := [...]Amount{
+		MustParse("0.000000001"),
+		MustParse("0.1"),
+		MustParse("1"),
+		MustParse("1.10"),
+		MustParse("2.5"),
+		MustParse("9.999999999"),
+		MustParse("10"),
+		MustParse("12345.6"),
+		MustParse("1234567890.123456789"),
+	}
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		benchmarkCmpResult = amounts[i%len(amounts)].Cmp(amounts[(i+1)%len(amounts)])
+	}
 }
 
 func TestIsZero(t *testing.T) {
