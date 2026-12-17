@@ -90,3 +90,56 @@ func TestCallAuthedDoesNotRetryOtherRefusals(t *testing.T) {
 		t.Fatalf("auth verifies = %d, want 1 (no renewal on a non-401)", got)
 	}
 }
+
+func TestExtractTradeIDReadsSupportedTaskEnvelopes(t *testing.T) {
+	tests := []struct {
+		name string
+		body map[string]any
+		want string
+	}{
+		{
+			name: "top level",
+			body: map[string]any{"tradeId": "t-top"},
+			want: "t-top",
+		},
+		{
+			name: "nested task message",
+			body: map[string]any{"params": map[string]any{"message": map[string]any{"payload": map[string]any{"tradeId": "t-nested"}}}},
+			want: "t-nested",
+		},
+		{
+			name: "top level takes precedence",
+			body: map[string]any{
+				"tradeId": "t-top",
+				"params":  map[string]any{"message": map[string]any{"payload": map[string]any{"tradeId": "t-nested"}}},
+			},
+			want: "t-top",
+		},
+		{
+			name: "invalid top level falls back to nested",
+			body: map[string]any{
+				"tradeId": 42,
+				"params":  map[string]any{"message": map[string]any{"payload": map[string]any{"tradeId": "t-nested"}}},
+			},
+			want: "t-nested",
+		},
+		{
+			name: "missing trade ID",
+			body: map[string]any{"params": map[string]any{}},
+			want: "",
+		},
+		{
+			name: "malformed nested message",
+			body: map[string]any{"params": map[string]any{"message": "not an object"}},
+			want: "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := extractTradeID(tt.body); got != tt.want {
+				t.Fatalf("extractTradeID() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
