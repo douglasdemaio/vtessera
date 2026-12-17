@@ -359,6 +359,17 @@ func TestLessCostTiesOnPathWhenFloatCostsMatch(t *testing.T) {
 	}
 }
 
+func TestTableFingerprintHashesCanonicalRoutes(t *testing.T) {
+	table := Table{Entries: map[string][]RouteEntry{
+		"z:last":  {{Path: "path-z", CostAmount: "2.00", CostMint: "mint-z"}},
+		"a:first": {{Path: "path-a", CostAmount: "1.00", CostMint: "mint-a"}},
+	}}
+	const want = "sha256:ecc65c94ab7398cea5d5224e38030e7046c67d8afb33e9e71790b7fa5f39273b"
+	if got := table.Fingerprint(); got != want {
+		t.Fatalf("Fingerprint() = %q, want %q", got, want)
+	}
+}
+
 func TestTableFingerprintChangesWithTable(t *testing.T) {
 	now := time.Now()
 	first, err := NewRouting().BuildTable(context.Background(), source([]CapabilityAnnouncement{

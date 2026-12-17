@@ -191,13 +191,33 @@ func (t Table) Capabilities() []string {
 }
 
 func (t Table) Fingerprint() string {
-	parts := make([]string, 0)
-	for _, capability := range t.Capabilities() {
+	capabilities := t.Capabilities()
+	size := 0
+	for _, capability := range capabilities {
 		for _, entry := range t.Entries[capability] {
-			parts = append(parts, strings.Join([]string{capability, entry.Path, entry.CostAmount, entry.CostMint}, "|"))
+			if size > 0 {
+				size++
+			}
+			size += len(capability) + len(entry.Path) + len(entry.CostAmount) + len(entry.CostMint) + 3
 		}
 	}
-	return "sha256:" + sha256Hex(strings.Join(parts, "\n"))
+	var canonical strings.Builder
+	canonical.Grow(size)
+	for _, capability := range capabilities {
+		for _, entry := range t.Entries[capability] {
+			if canonical.Len() > 0 {
+				canonical.WriteByte('\n')
+			}
+			canonical.WriteString(capability)
+			canonical.WriteByte('|')
+			canonical.WriteString(entry.Path)
+			canonical.WriteByte('|')
+			canonical.WriteString(entry.CostAmount)
+			canonical.WriteByte('|')
+			canonical.WriteString(entry.CostMint)
+		}
+	}
+	return "sha256:" + sha256Hex(canonical.String())
 }
 
 func (t Table) Route(intent Intent) (RouteResult, error) {
