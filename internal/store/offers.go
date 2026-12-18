@@ -108,8 +108,8 @@ func (s *Store) ListOpenOffers(ctx context.Context) ([]domain.Offer, error) {
 
 // OpenOffersBefore returns open offers whose deadline has passed, oldest first.
 // It is the read side of the offer sweep: the registry closes each one with
-// SetOfferStatus after re-checking that it is still open, because a seller can
-// close a listing between the batch being read and the close being applied.
+// CloseExpiredOffer, which repeats the status and deadline predicates in the
+// update because a seller can close a listing after the batch is read.
 func (s *Store) OpenOffersBefore(ctx context.Context, cutoff time.Time, limit int) ([]domain.Offer, error) {
 	if limit <= 0 {
 		return nil, nil
@@ -130,6 +130,28 @@ func (s *Store) OpenOffersBefore(ctx context.Context, cutoff time.Time, limit in
 		out = append(out, o)
 	}
 	return out, rows.Err()
+}
+
+// CloseExpiredOffer closes one offer if it is still open and its deadline has
+// passed. Checking in the update keeps a concurrent seller close intact.
+func (s *Store) CloseExpiredOffer(ctx context.Context, id string, cutoff, at time.Time) (bool, error) {
+	closed := false
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx,
+			`UPDATE offers SET status = ?, updated_at = ?
+			 WHERE id = ? AND status = ? AND expires_at IS NOT NULL AND expires_at <= ?`,
+			string(domain.OfferClosed), nanos(at), id, string(domain.OfferOpen), nanos(cutoff))
+		if err != nil {
+			return mapErr(err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		closed = n > 0
+		return nil
+	})
+	return closed, err
 }
 
 func (s *Store) SetOfferStatus(ctx context.Context, id string, status domain.OfferStatus, at time.Time) error {

@@ -93,6 +93,7 @@ type Store interface {
 	SearchOffers(ctx context.Context, q domain.OfferQuery) ([]domain.Offer, error)
 	ListOpenOffers(ctx context.Context) ([]domain.Offer, error)
 	OpenOffersBefore(ctx context.Context, cutoff time.Time, limit int) ([]domain.Offer, error)
+	CloseExpiredOffer(ctx context.Context, id string, cutoff, at time.Time) (bool, error)
 	SetOfferStatus(ctx context.Context, id string, status domain.OfferStatus, at time.Time) error
 	RetireAgent(ctx context.Context, id, reason, actor string, at time.Time) (domain.Agent, error)
 	RestoreAgent(ctx context.Context, id, actor string, at time.Time) (domain.Agent, error)
@@ -713,9 +714,9 @@ func (s *Service) Search(ctx context.Context, q domain.OfferQuery) ([]domain.Off
 // ExpireOffers closes up to limit open offers whose deadline has passed. It is
 // the sweeper's unit of work and is safe to call by hand.
 //
-// Each close re-reads the offer before applying: a seller can close a listing
-// between the batch being read and the update, and re-closing an already closed
-// offer would overwrite the time the seller actually closed it.
+// Each close checks the status and deadline in the update itself: a seller can
+// close a listing after the batch is read, and re-closing it would overwrite
+// the time the seller actually closed it.
 func (s *Service) ExpireOffers(ctx context.Context, limit int) (int, error) {
 	if s.offerTTL <= 0 {
 		return 0, nil
@@ -727,20 +728,13 @@ func (s *Service) ExpireOffers(ctx context.Context, limit int) (int, error) {
 	}
 	expired := 0
 	for _, offer := range offers {
-		current, err := s.store.GetOffer(ctx, offer.ID)
+		closed, err := s.store.CloseExpiredOffer(ctx, offer.ID, cutoff, cutoff)
 		if err != nil {
-			if errors.Is(err, domain.ErrNotFound) {
-				continue
-			}
 			return expired, err
 		}
-		if current.Status != domain.OfferOpen || current.ExpiresAt.IsZero() || current.ExpiresAt.After(cutoff) {
-			continue
+		if closed {
+			expired++
 		}
-		if err := s.store.SetOfferStatus(ctx, offer.ID, domain.OfferClosed, cutoff); err != nil {
-			return expired, err
-		}
-		expired++
 	}
 	return expired, nil
 }
