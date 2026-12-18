@@ -1,7 +1,7 @@
 # Signing-key rotation
 
-**Status:** Implemented on `feat/signing-key-rotation`, awaiting review. The
-open questions were settled as recorded below; every behaviour named in the
+**Status:** Implemented. The open questions were settled as recorded below;
+every behaviour named in the
 *Tests* section is covered by the suite.
 
 Written 2026-10-09, after the threat model named the signing key as the one
