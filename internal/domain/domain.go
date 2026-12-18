@@ -202,29 +202,26 @@ func validateServiceURL(raw string) error {
 }
 
 func ParsePublicKey(s string) (string, error) {
-	if s == "" {
-		return "", fmt.Errorf("public key is required")
-	}
-	raw, err := base58.Decode(s)
-	if err != nil {
-		return "", fmt.Errorf("public key is not valid base58: %w", err)
-	}
-	if len(raw) != 32 {
-		return "", fmt.Errorf("public key must decode to 32 bytes, got %d", len(raw))
+	if err := validateBase58Address("public key", s); err != nil {
+		return "", err
 	}
 	return s, nil
 }
 
 func ValidateMint(address string) error {
+	return validateBase58Address("mint address", address)
+}
+
+func validateBase58Address(kind, address string) error {
 	if address == "" {
-		return fmt.Errorf("mint address is required")
+		return fmt.Errorf("%s is required", kind)
 	}
 	raw, err := base58.Decode(address)
 	if err != nil {
-		return fmt.Errorf("mint address is not valid base58: %w", err)
+		return fmt.Errorf("%s is not valid base58: %w", kind, err)
 	}
 	if len(raw) != 32 {
-		return fmt.Errorf("mint address must decode to 32 bytes, got %d", len(raw))
+		return fmt.Errorf("%s must decode to 32 bytes, got %d", kind, len(raw))
 	}
 	return nil
 }
