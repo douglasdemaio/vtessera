@@ -447,6 +447,59 @@ func TestAcceptedBeforeFiltersByStateDeadlineAndOrdersOldestFirst(t *testing.T) 
 	}
 }
 
+func TestOpenTradesBeforeFiltersByStateCutoffAndOrdersOldestFirst(t *testing.T) {
+	ctx := context.Background()
+	s := testStore(t)
+	for _, id := range []string{"alice", "bob"} {
+		if err := s.CreateAgent(ctx, testAgent(id)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cutoff := time.Now().UTC().Truncate(time.Millisecond).Add(-time.Hour)
+	cases := []struct {
+		id        string
+		state     domain.TradeState
+		updatedAt time.Time
+	}{
+		{"t1", domain.TradeProposed, cutoff.Add(-time.Minute)},
+		{"t2", domain.TradeNegotiating, cutoff},
+		{"t3", domain.TradeProposed, cutoff.Add(time.Minute)},
+		{"t4", domain.TradeAccepted, cutoff.Add(-time.Minute)},
+		{"t5", domain.TradeCancelled, cutoff.Add(-time.Minute)},
+	}
+	for _, c := range cases {
+		offerID := "offer-" + c.id
+		if err := s.CreateOffer(ctx, testOffer(offerID, "alice"), ""); err != nil {
+			t.Fatal(err)
+		}
+		tr := domain.Trade{
+			ID: c.id, OfferID: offerID, BuyerAgentID: "bob", SellerAgentID: "alice",
+			Description: "sentiment dataset", Amount: money.MustParse("25"), Mint: validMint,
+			SettlementMode: domain.SettlementOffchain, State: c.state,
+			CreatedAt: c.updatedAt, UpdatedAt: c.updatedAt,
+		}
+		if err := s.CreateTrade(ctx, tr, "trade-key-"+c.id); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := s.OpenTradesBefore(ctx, cutoff, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].ID != "t1" || got[1].ID != "t2" {
+		t.Fatalf("OpenTradesBefore = %+v, want [t1, t2] oldest first, including the cutoff", got)
+	}
+
+	limited, err := s.OpenTradesBefore(ctx, cutoff, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(limited) != 1 || limited[0].ID != "t1" {
+		t.Errorf("OpenTradesBefore with limit 1 = %+v, want only the oldest trade t1", limited)
+	}
+}
+
 func TestLedgerChainAndReceipt(t *testing.T) {
 	ctx := context.Background()
 	s := testStore(t)
