@@ -19,6 +19,7 @@ import (
 	"github.com/douglasdemaio/vtessera/internal/cluster"
 	"github.com/douglasdemaio/vtessera/internal/domain"
 	"github.com/douglasdemaio/vtessera/internal/ledger"
+	"github.com/douglasdemaio/vtessera/internal/probe"
 	"github.com/douglasdemaio/vtessera/internal/registry"
 	"github.com/douglasdemaio/vtessera/internal/settlement"
 	"github.com/douglasdemaio/vtessera/internal/store"
@@ -496,20 +497,7 @@ func (s *Server) handleGetCapabilities(w http.ResponseWriter, r *http.Request) {
 			"this agent has never been probed")
 		return
 	}
-	valid := s.registry.VerifyProbe(report) == nil
-	payload := map[string]any{
-		"agentId":   report.AgentID,
-		"target":    report.Target,
-		"results":   report.Results,
-		"passed":    report.Passed(),
-		"valid":     valid,
-		"checkedAt": report.CheckedAt,
-	}
-	if report.Signature != nil {
-		payload["signature"] = *report.Signature
-		payload["attestedBy"] = report.Signature.KeyID
-	}
-	writeJSON(w, http.StatusOK, payload)
+	writeJSON(w, http.StatusOK, s.probePayload(report))
 }
 
 // handleProbeAgent runs a capability probe against one agent's declared endpoint.
@@ -524,20 +512,23 @@ func (s *Server) handleProbeAgent(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	valid := s.registry.VerifyProbe(report) == nil
+	writeJSON(w, http.StatusOK, s.probePayload(report))
+}
+
+func (s *Server) probePayload(report probe.Report) map[string]any {
 	payload := map[string]any{
 		"agentId":   report.AgentID,
 		"target":    report.Target,
 		"results":   report.Results,
 		"passed":    report.Passed(),
-		"valid":     valid,
+		"valid":     s.registry.VerifyProbe(report) == nil,
 		"checkedAt": report.CheckedAt,
 	}
 	if report.Signature != nil {
 		payload["signature"] = *report.Signature
 		payload["attestedBy"] = report.Signature.KeyID
 	}
-	writeJSON(w, http.StatusOK, payload)
+	return payload
 }
 
 // requireOwnAgent refuses a write that names an agent in the path other than the
