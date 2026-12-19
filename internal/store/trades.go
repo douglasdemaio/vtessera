@@ -146,17 +146,7 @@ func (s *Store) AcceptedBefore(ctx context.Context, deadline time.Time, limit in
 	// The state predicate above is the index-friendly filter; the rows are read
 	// through tradesByIDs so a caller sees the same shape it gets everywhere
 	// else, in one batched round trip instead of one GetTrade per ID.
-	trades, err := s.tradesByIDs(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]domain.Trade, 0, len(ids))
-	for _, id := range ids {
-		if tr, ok := trades[id]; ok {
-			out = append(out, tr)
-		}
-	}
-	return out, nil
+	return s.tradesInIDOrder(ctx, ids)
 }
 
 func (s *Store) OpenTradesBefore(ctx context.Context, cutoff time.Time, limit int) ([]domain.Trade, error) {
@@ -188,17 +178,7 @@ func (s *Store) OpenTradesBefore(ctx context.Context, cutoff time.Time, limit in
 	// The state predicate above is the index-friendly filter; the rows are read
 	// through tradesByIDs so a caller sees the same shape it gets everywhere
 	// else, in one batched round trip instead of one GetTrade per ID.
-	trades, err := s.tradesByIDs(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]domain.Trade, 0, len(ids))
-	for _, id := range ids {
-		if tr, ok := trades[id]; ok {
-			out = append(out, tr)
-		}
-	}
-	return out, nil
+	return s.tradesInIDOrder(ctx, ids)
 }
 
 func (s *Store) SetTradeState(ctx context.Context, tradeID string, from, to domain.TradeState, at time.Time) (bool, error) {
@@ -351,6 +331,20 @@ func (s *Store) tradesByIDs(ctx context.Context, ids []string) (map[string]domai
 	return out, acceptRows.Err()
 }
 
+func (s *Store) tradesInIDOrder(ctx context.Context, ids []string) ([]domain.Trade, error) {
+	trades, err := s.tradesByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Trade, 0, len(ids))
+	for _, id := range ids {
+		if tr, ok := trades[id]; ok {
+			out = append(out, tr)
+		}
+	}
+	return out, nil
+}
+
 // liveTradeQueryer is the read side a *sql.DB and a *sql.Tx both satisfy.
 type liveTradeQueryer interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
@@ -369,17 +363,7 @@ func (s *Store) LiveTradesForAgent(ctx context.Context, agentID string) ([]domai
 	if err != nil {
 		return nil, err
 	}
-	trades, err := s.tradesByIDs(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]domain.Trade, 0, len(ids))
-	for _, id := range ids {
-		if tr, ok := trades[id]; ok {
-			out = append(out, tr)
-		}
-	}
-	return out, nil
+	return s.tradesInIDOrder(ctx, ids)
 }
 
 // liveTradeIDs lists the trades of an agent that have not finished, against
