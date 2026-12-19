@@ -30,6 +30,12 @@ func (s source) Announcements(context.Context) ([]CapabilityAnnouncement, error)
 	return []CapabilityAnnouncement(s), nil
 }
 
+type scopedSource []CapabilityAnnouncement
+
+func (s scopedSource) AnnouncementsForCapability(context.Context, string, int) ([]CapabilityAnnouncement, error) {
+	return []CapabilityAnnouncement(s), nil
+}
+
 func offer(id, agent, amount, mint string, modes ...domain.SettlementMode) domain.Offer {
 	return domain.Offer{
 		ID:              id,
@@ -71,6 +77,12 @@ func TestCapabilitiesForOfferUsesDeclaredAndDerived(t *testing.T) {
 	got = CapabilitiesForOffer(o)
 	if len(got) != 1 || got[0][:len(defaultCapabilityDomain)+1] != defaultCapabilityDomain+CapabilitySeparator {
 		t.Errorf("capabilities = %v, want a general: fallback", got)
+	}
+}
+
+func TestBuildTableForCapabilityRefusesInvalidCapability(t *testing.T) {
+	if _, err := NewRouting().BuildTableForCapability(context.Background(), scopedSource{}, "not-a-capability", nil); !errors.Is(err, ErrInvalidIntent) {
+		t.Errorf("invalid capability = %v, want ErrInvalidIntent", err)
 	}
 }
 

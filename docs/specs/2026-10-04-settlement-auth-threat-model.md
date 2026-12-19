@@ -101,6 +101,7 @@ caller's would have no way to notice, and the listing would still change.
 | Repoint the RPC endpoint at another chain | Genesis hash and every governed mint's existence, program, decimals, and authorities are verified at boot, per request, and per tick. |
 | Race two trade creations to take the same dollar | Refused: `Create` holds a lock across reading the cap and writing the reservation. |
 | Flood the API to exhaust the machine | 429 with a `Retry-After` once the caller's bucket empties, per agent and per client address. |
+| Flood the offer board to hide a cheaper compliant route | `agp/route` reads every open offer for the requested capability, drops non-compliant routes, sorts by exact cost, and applies its 128-route cap after filtering and sorting; the 200-offer page on `GET /v1/offers` does not bound routing. The full `GET /agp/table` snapshot is still capped at 128 announcements and refuses a larger board rather than silently truncating it. |
 | Point the probe at an internal address so the marketplace fetches it | Refused: only public addresses are dialled, resolved and checked at the moment of connection, and redirects are not followed. |
 
 ## Accepted risks

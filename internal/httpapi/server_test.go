@@ -670,6 +670,57 @@ func TestAGPRoutePicksCheapestCompliantAgent(t *testing.T) {
 	}
 }
 
+func TestAGPRouteFindsTheCheapestOfferBeyondTheTableLimit(t *testing.T) {
+	server, _ := setupServer(t)
+	seller := newAgent(t, server)
+	const total = agp.MaxRoutes + 1
+	for i := 0; i < total; i++ {
+		amount := "9.00"
+		if i == total-1 {
+			amount = "1.00"
+		}
+		body := seller.do(http.MethodPost, "/v1/agents/"+url.PathEscape(seller.id)+"/offers", map[string]any{
+			"direction":       "ask",
+			"description":     "summarize a document",
+			"capabilities":    []string{"summarize:document"},
+			"priceAmount":     amount,
+			"priceMint":       usdc,
+			"settlementModes": []string{"offchain"},
+			"idempotencyKey":  fmt.Sprintf("scaled-offer-%d", i),
+		}, true)
+		var published domain.Offer
+		decodeInto(t, body, &published)
+		if published.ID == "" {
+			t.Fatalf("publish %d: %s", i, body)
+		}
+	}
+
+	var result struct {
+		Result struct {
+			Considered int `json:"considered"`
+			Route      struct {
+				CostAmount string `json:"cost_amount"`
+			} `json:"route"`
+		} `json:"result"`
+	}
+	body := seller.do(http.MethodPost, "/agp/route", map[string]any{
+		"jsonrpc": "2.0",
+		"id":      1,
+		"method":  "agp/route_intent",
+		"params": map[string]any{
+			"target_capability": "summarize:document",
+			"payload":           map[string]any{"documentId": "doc-1"},
+		},
+	}, false)
+	decodeInto(t, body, &result)
+	if result.Result.Route.CostAmount != "1.00" {
+		t.Errorf("cost = %q, want the cheapest of %d offers", result.Result.Route.CostAmount, total)
+	}
+	if result.Result.Considered != agp.MaxRoutes {
+		t.Errorf("considered = %d, want the %d cheapest offers", result.Result.Considered, agp.MaxRoutes)
+	}
+}
+
 func TestAGPRouteHonorsPolicyConstraints(t *testing.T) {
 	server, _ := setupServer(t)
 	usdcAgent := newAgent(t, server)

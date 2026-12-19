@@ -127,6 +127,16 @@ curl -s localhost:8080/.well-known/agent-card.json | jq
 # the live AGP table: every capability offer announces its policy and cost
 curl -s localhost:8080/agp/table | jq
 
+Routing builds a table for the **requested capability only**. It pages through
+every open offer rather than the first page returned by `GET /v1/offers`, drops
+routes that fail the intent's policy constraints, sorts what remains by cost,
+and keeps the cheapest 128. A seller that publishes
+after the 200th offer can therefore still win a route, and one that floods a
+capability with expensive listings cannot push a cheaper one out of the table.
+`GET /agp/table` remains a full-board snapshot and still refuses a board with
+more than 128 announcements; use `agp/route` to inspect one capability at a
+time.
+
 # route an Intent to the cheapest compliant agent
 curl -s localhost:8080/agp/route -H 'content-type: application/json' -d '{
   "jsonrpc": "2.0",
