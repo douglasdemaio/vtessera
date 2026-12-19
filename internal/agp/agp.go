@@ -151,6 +151,14 @@ type TableSource interface {
 	Announcements(ctx context.Context) ([]CapabilityAnnouncement, error)
 }
 
+// ScopedTableSource supplies the announcements for one capability. A route
+// needs only its own capability, so reading the whole board would make an
+// otherwise routable offer invisible once the public offer page is full or the
+// board grows past MaxRoutes announcements.
+type ScopedTableSource interface {
+	AnnouncementsForCapability(ctx context.Context, capability string, limit int) ([]CapabilityAnnouncement, error)
+}
+
 type Routing struct{}
 
 func NewRouting() *Routing {
@@ -165,6 +173,47 @@ func (r *Routing) BuildTable(ctx context.Context, src TableSource) (Table, error
 	if len(announcements) > MaxRoutes {
 		return Table{}, fmt.Errorf("%w: %d announcements exceed the table limit of %d", ErrInvalidIntent, len(announcements), MaxRoutes)
 	}
+	return tableFromAnnouncements(announcements)
+}
+
+// BuildTableForCapability builds a table from only the requested capability.
+// It asks for every announcement for that capability, keeps the compliant ones
+// first, sorts by exact cost, and bounds to MaxRoutes. A board with more than
+// MaxRoutes offers therefore still routes to the cheapest compliant one instead
+// of dropping it for a cheaper route the caller would have refused anyway.
+// Non-compliant routes are kept after the compliant set so Route can still tell
+// "none satisfied the constraints" from "nothing announced this capability".
+func (r *Routing) BuildTableForCapability(ctx context.Context, src ScopedTableSource, capability string, constraints map[string]any) (Table, error) {
+	if err := ValidateCapability(capability); err != nil {
+		return Table{}, err
+	}
+	normalized := NormalizeCapability(capability)
+	all, err := src.AnnouncementsForCapability(ctx, normalized, 0)
+	if err != nil {
+		return Table{}, err
+	}
+	compliant := make([]CapabilityAnnouncement, 0, len(all))
+	noncompliant := make([]CapabilityAnnouncement, 0, len(all))
+	for _, announcement := range all {
+		if CheckPolicy(announcement.Policy, constraints) == nil {
+			compliant = append(compliant, announcement)
+		} else {
+			noncompliant = append(noncompliant, announcement)
+		}
+	}
+	SortAnnouncementsByCost(compliant)
+	SortAnnouncementsByCost(noncompliant)
+	selected := compliant
+	if len(selected) > MaxRoutes {
+		selected = selected[:MaxRoutes]
+	}
+	if remaining := MaxRoutes - len(selected); remaining > 0 && len(noncompliant) > 0 {
+		selected = append(selected, noncompliant[:min(remaining, len(noncompliant))]...)
+	}
+	return tableFromAnnouncements(selected)
+}
+
+func tableFromAnnouncements(announcements []CapabilityAnnouncement) (Table, error) {
 	table := Table{Entries: map[string][]RouteEntry{}, Announcements: announcements}
 	for i := range announcements {
 		entry, err := EntryFor(announcements[i])

@@ -285,6 +285,18 @@ for its signing key, and the threat model records it as a known limit. Setting a
 `--rate-limit-*-rps` with `--rate-limit-*-burst` left at `0` is a startup error,
 so a floor that never admits a request is refused rather than shipped.
 
+## Offer discovery and routing
+
+`GET /v1/offers` is a public read and returns at most 200 offers per page. That
+limit is not a routing limit: `agp/route` pages through every open offer for the
+requested capability, drops routes that fail the intent's policy constraints,
+sorts what remains by exact cost, and keeps the 128 cheapest. A listing
+published after the 200th offer can still win a route, and flooding a capability
+with cheaper but non-compliant listings cannot hide the cheapest compliant one.
+`GET /agp/table` is still a full-board snapshot and refuses a board with more
+than 128 announcements rather than silently truncating it; use a route for one
+capability when the board is larger.
+
 ## Fly.io
 
 `fly.toml` is checked in: one machine, one volume mounted at `/data`, and the

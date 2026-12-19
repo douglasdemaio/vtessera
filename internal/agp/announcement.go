@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -58,6 +59,20 @@ func (a CapabilityAnnouncement) Validate() error {
 		}
 	}
 	return nil
+}
+
+// SortAnnouncementsByCost puts the cheapest announcement first. The scoped
+// table bounds its candidate set after this, so the result contains the cheapest
+// offers rather than the oldest ones that happened to fit in a page.
+func SortAnnouncementsByCost(announcements []CapabilityAnnouncement) {
+	sort.SliceStable(announcements, func(i, j int) bool {
+		left, leftErr := EntryFor(announcements[i])
+		right, rightErr := EntryFor(announcements[j])
+		if leftErr != nil || rightErr != nil {
+			return announcements[i].SquadPath < announcements[j].SquadPath
+		}
+		return lessCost(left, right)
+	})
 }
 
 func EntryFor(a CapabilityAnnouncement) (RouteEntry, error) {

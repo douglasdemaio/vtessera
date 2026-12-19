@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/ed25519"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -23,6 +25,7 @@ const (
 	aliceKey = "HofWGrRkGfQy5qnFXkV1MR1PbnixJ4xMPhsmywrpEqYd"
 	bobKey   = "4u9MuUGc6GUZMKxguayJXPw8a54quV53DnPQzii2fA3P"
 	usdc     = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+	eurc     = "HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr"
 )
 
 func newService(t *testing.T) *registry.Service {
@@ -412,6 +415,135 @@ func TestAnnouncementSourceRoutesToCheapestAgent(t *testing.T) {
 	}
 	if result.Route.AgentID != bobKey {
 		t.Errorf("routed to %s, want the cheaper agent %s", result.Route.AgentID, bobKey)
+	}
+}
+
+func TestScopedAnnouncementsFindTheCheapestOfferBeyondThePublicPage(t *testing.T) {
+	ctx := context.Background()
+	svc := newService(t)
+	if _, _, err := svc.Register(ctx, aliceKey, card(aliceKey), nil); err != nil {
+		t.Fatal(err)
+	}
+	const total = store.MaxOfferLimit + 5
+	cheapID := ""
+	for i := 0; i < total; i++ {
+		amount := "9.00"
+		idempotencyKey := fmt.Sprintf("scaled-offer-%s", strconv.Itoa(i))
+		if i == total-1 {
+			amount = "1.00"
+			cheapID = "cheap-scaled-offer"
+		}
+		offer, _, err := svc.PublishOffer(ctx, aliceKey, registry.NewOffer{
+			Direction:       domain.DirectionAsk,
+			Description:     "summarize a document",
+			Capabilities:    []string{"summarize:document"},
+			PriceAmount:     amount,
+			PriceMint:       usdc,
+			SettlementModes: []domain.SettlementMode{domain.SettlementOffchain},
+		}, idempotencyKey, cheapID, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == total-1 {
+			cheapID = offer.ID
+		}
+	}
+	table, err := agp.NewRouting().BuildTableForCapability(ctx, svc.AnnouncementSource(), "summarize:document", nil)
+	if err != nil {
+		t.Fatalf("a board with %d matching offers must still route: %v", total, err)
+	}
+	if len(table.Announcements) != agp.MaxRoutes {
+		t.Errorf("announcements = %d, want the %d cheapest", len(table.Announcements), agp.MaxRoutes)
+	}
+	result, err := table.Route(agp.Intent{TargetCapability: "summarize:document", Payload: map[string]any{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Route.OfferID != cheapID {
+		t.Errorf("routed to %s, want the cheap offer %s published after the public page", result.Route.OfferID, cheapID)
+	}
+	if result.Route.CostAmount != "1.00" {
+		t.Errorf("cost = %s, want 1.00", result.Route.CostAmount)
+	}
+	if result.Considered != agp.MaxRoutes {
+		t.Errorf("considered = %d, want %d", result.Considered, agp.MaxRoutes)
+	}
+}
+
+func TestScopedAnnouncementsMatchDerivedCapabilities(t *testing.T) {
+	ctx := context.Background()
+	svc := newService(t)
+	if _, _, err := svc.Register(ctx, aliceKey, card(aliceKey), nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := svc.PublishOffer(ctx, aliceKey, registry.NewOffer{
+		Direction:       domain.DirectionAsk,
+		Description:     "summarize a document",
+		Capabilities:    []string{"summarize"},
+		PriceAmount:     "1.00",
+		PriceMint:       usdc,
+		SettlementModes: []domain.SettlementMode{domain.SettlementOffchain},
+	}, "", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	announcements, err := svc.AnnouncementSource().AnnouncementsForCapability(ctx, "summarize:summarize-a-document", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(announcements) != 1 {
+		t.Fatalf("derived-capability announcements = %d, want 1", len(announcements))
+	}
+}
+
+func TestScopedAnnouncementsFilterPolicyBeforeBounding(t *testing.T) {
+	ctx := context.Background()
+	svc := newService(t)
+	if _, _, err := svc.Register(ctx, aliceKey, card(aliceKey), nil); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < agp.MaxRoutes; i++ {
+		if _, _, err := svc.PublishOffer(ctx, aliceKey, registry.NewOffer{
+			Direction:       domain.DirectionAsk,
+			Description:     "summarize a document",
+			Capabilities:    []string{"summarize:document"},
+			PriceAmount:     "1.00",
+			PriceMint:       eurc,
+			SettlementModes: []domain.SettlementMode{domain.SettlementOffchain},
+		}, fmt.Sprintf("eurc-flood-%s", strconv.Itoa(i)), "", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := svc.PublishOffer(ctx, aliceKey, registry.NewOffer{
+		Direction:       domain.DirectionAsk,
+		Description:     "summarize a document",
+		Capabilities:    []string{"summarize:document"},
+		PriceAmount:     "9.00",
+		PriceMint:       usdc,
+		SettlementModes: []domain.SettlementMode{domain.SettlementOffchain},
+	}, "usdc-compliant", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	constraints := map[string]any{agp.PolicyCurrencies: []any{usdc}}
+	table, err := agp.NewRouting().BuildTableForCapability(ctx, svc.AnnouncementSource(), "summarize:document", constraints)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(table.Announcements) != agp.MaxRoutes {
+		t.Fatalf("announcements = %d, want the route cap with the compliant offer first", len(table.Announcements))
+	}
+	if table.Announcements[0].CostAmount != "9.00" {
+		t.Errorf("first announcement = %s, want the compliant 9.00 offer", table.Announcements[0].CostAmount)
+	}
+	result, err := table.Route(agp.Intent{
+		TargetCapability:  "summarize:document",
+		Payload:           map[string]any{},
+		PolicyConstraints: constraints,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Route.CostAmount != "9.00" {
+		t.Errorf("cost = %s, want the compliant 9.00 offer", result.Route.CostAmount)
 	}
 }
 

@@ -1028,7 +1028,15 @@ func (s *Server) handleAGPRoute(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, rpcError(req.ID, codeInvalidParams, "invalid intent: "+err.Error()))
 		return
 	}
-	table, err := s.agp.BuildTable(r.Context(), s.registry.AnnouncementSource())
+	if err := intent.Validate(); err != nil {
+		writeJSON(w, http.StatusOK, rpcError(req.ID, codeInvalidParams, err.Error()))
+		return
+	}
+	// Build only the requested capability's table. A full-board table is capped
+	// at MaxRoutes announcements, which would hide a newer offer once the board
+	// grew past that; the scoped source filters and sorts before applying the
+	// same cap.
+	table, err := s.agp.BuildTableForCapability(r.Context(), s.registry.AnnouncementSource(), intent.TargetCapability, intent.PolicyConstraints)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, rpcError(req.ID, codeInternal, err.Error()))
 		return

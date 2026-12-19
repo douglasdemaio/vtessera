@@ -12,7 +12,10 @@ import (
 	"github.com/douglasdemaio/vtessera/internal/money"
 )
 
-const maxOfferLimit = 200
+// MaxOfferLimit bounds one page of the public offer search. Internal callers
+// that need the whole board page through it rather than silently stopping at
+// the first page.
+const MaxOfferLimit = 200
 
 func (s *Store) CreateOffer(ctx context.Context, o domain.Offer, idempotencyKey string) error {
 	caps, err := json.Marshal(nonNil(o.Capabilities))
@@ -81,8 +84,8 @@ func (s *Store) SearchOffers(ctx context.Context, q domain.OfferQuery) ([]domain
 		clause = " WHERE " + strings.Join(where, " AND ")
 	}
 	limit := q.Limit
-	if limit <= 0 || limit > maxOfferLimit {
-		limit = maxOfferLimit
+	if limit <= 0 || limit > MaxOfferLimit {
+		limit = MaxOfferLimit
 	}
 	query := offerSelect + clause + " ORDER BY created_at, id LIMIT ? OFFSET ?"
 	args = append(args, limit, q.Offset)
