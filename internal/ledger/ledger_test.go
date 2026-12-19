@@ -51,6 +51,37 @@ func completedTrade(id string) domain.Trade {
 	}
 }
 
+func TestEntryHashVectors(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		seq         int64
+		prevHash    string
+		payloadHash string
+		want        string
+	}{
+		{"positive sequence", 42, "previous-hash", "payload-hash", "2923b76295d7e6c133c2435f6f0150609e54d5a1ef70c421536076f809e05d3d"},
+		{"zero sequence and empty hashes", 0, "", "", "9e1deb9be3158237229d4d2aba6f41f83f20210f0d58db4c957b927f93f7d135"},
+		{"negative sequence", -42, "previous-hash", "payload-hash", "d52815028a66357704f6b9c3f604d3511b9945c08dd1a54cb925f5dc6ab43428"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := EntryHash(tc.seq, tc.prevHash, tc.payloadHash); got != tc.want {
+				t.Errorf("EntryHash() = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+var benchmarkEntryHashResult string
+
+func BenchmarkEntryHash(b *testing.B) {
+	const previous = "2923b76295d7e6c133c2435f6f0150609e54d5a1ef70c421536076f809e05d3d"
+	const payload = "9e1deb9be3158237229d4d2aba6f41f83f20210f0d58db4c957b927f93f7d135"
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		benchmarkEntryHashResult = EntryHash(42, previous, payload)
+	}
+}
+
 func TestRecordIssuesVerifiableTessera(t *testing.T) {
 	ctx := context.Background()
 	l, _ := newLedger(t)
