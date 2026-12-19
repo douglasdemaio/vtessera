@@ -85,8 +85,9 @@ parameter, so a gateway that reads the card knows the contract without code.
 
 **Why this is Stage 1 and safe.** It adds no outbound network call from the
 service: trust boundary 6 (the only caller-supplied egress today is the
-capability probe) is untouched. It reuses `agp.Routing.buildTable`/`Route`
-verbatim, the registered card, and RPC plumbing that already exists. The
+capability probe) is untouched. It uses the same capability-scoped
+`BuildTableForCapability` as `agp/route_intent`, then reuses `Table.Route`
+through `Table.RouteTask`, the registered card, and the existing RPC plumbing. The
 attestation the marketplace holds for the card is what lets a caller trust the
 rendered `path` more than it trusts the agent the path names.
 
