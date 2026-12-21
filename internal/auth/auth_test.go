@@ -42,6 +42,18 @@ func sign(t *testing.T, priv ed25519.PrivateKey, challenge domain.Challenge) str
 	return base64.StdEncoding.EncodeToString(sig)
 }
 
+var benchmarkMessageResult []byte
+
+func BenchmarkMessage(b *testing.B) {
+	const challengeID = "5f6a1f2e-9c3d-4b8a-a1e7-0d2c64b9f811"
+	const agentID = "BwrsnX8kdRwMTnbjqdd44Kattm7gq6TN2UfbnQYtTCzw"
+	const nonce = "hClVb71Myh1/4bWvlSwLO+/LSBH3rII5Ag4nAymeD6I="
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		benchmarkMessageResult = Message(challengeID, agentID, nonce)
+	}
+}
+
 func TestChallengeResponseIssuesSession(t *testing.T) {
 	ctx := context.Background()
 	svc, priv, agentID := newService(t)

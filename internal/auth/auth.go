@@ -85,7 +85,15 @@ func GenerateSecret() ([]byte, error) {
 }
 
 func Message(challengeID, agentID, nonce string) []byte {
-	return []byte(fmt.Sprintf("%s\nchallenge:%s\nagent:%s\nnonce:%s", authDomain, challengeID, agentID, nonce))
+	message := make([]byte, 0, len(authDomain)+len(challengeID)+len(agentID)+len(nonce)+len("\nchallenge:\nagent:\nnonce:"))
+	message = append(message, authDomain...)
+	message = append(message, "\nchallenge:"...)
+	message = append(message, challengeID...)
+	message = append(message, "\nagent:"...)
+	message = append(message, agentID...)
+	message = append(message, "\nnonce:"...)
+	message = append(message, nonce...)
+	return message
 }
 
 type Session struct {
