@@ -349,11 +349,6 @@ type CapabilityResult struct {
 	LatencyMS  int64  `json:"latencyMs"`
 }
 
-// probeStatusFail is the status a result carries when the agent answered and the
-// capability did not work. A report where nothing passed is reported, never
-// presented as an absence of failures.
-const probeStatusFail = "fail"
-
 // CapabilityReport is the marketplace's last probe of an agent.
 type CapabilityReport struct {
 	AgentID    string             `json:"agentId"`
