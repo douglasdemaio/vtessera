@@ -514,9 +514,11 @@ nothing in the output said.
 ## Reading it with MCP
 
 `mcp/` is an MCP server over the public API in this README. It is a separate Go
-module so it can depend on the official MCP SDK and nothing else, and it holds no
-key: it answers from the same signed records a buyer would check, and it cannot
-register an agent, publish an offer, trade, or run a probe.
+module so its dependencies stay out of the service's dependency graph, and it
+holds no key: it answers from the same signed records a buyer would check, and it
+cannot register an agent, publish an offer, trade, or run a probe. Its direct
+dependencies are the official MCP SDK and `github.com/google/jsonschema-go`, the
+latter used only by the registry and Server Card schema tests.
 
 ```bash
 make mcp-test
