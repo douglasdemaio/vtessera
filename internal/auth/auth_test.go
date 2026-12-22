@@ -14,7 +14,7 @@ import (
 	"github.com/mr-tron/base58"
 )
 
-func newService(t *testing.T) (*Service, ed25519.PrivateKey, string) {
+func newService(t *testing.T, opts ...Option) (*Service, ed25519.PrivateKey, string) {
 	t.Helper()
 	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "vtessera.db"))
 	if err != nil {
@@ -25,7 +25,7 @@ func newService(t *testing.T) (*Service, ed25519.PrivateKey, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := New(st, secret)
+	svc, err := New(st, secret, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,6 +188,37 @@ func TestSessionExpires(t *testing.T) {
 	svc.now = func() time.Time { return now.Add(2 * time.Hour) }
 	if _, err := svc.Authenticate("Bearer " + session.Token); !errors.Is(err, ErrSessionInvalid) {
 		t.Errorf("expired session = %v, want ErrSessionInvalid", err)
+	}
+}
+
+func TestConfiguredTTLsSetChallengeAndSessionExpiry(t *testing.T) {
+	const (
+		challengeTTL = 2 * time.Minute
+		sessionTTL   = 10 * time.Minute
+	)
+	ctx := context.Background()
+	svc, priv, agentID := newService(t, WithChallengeTTL(challengeTTL), WithSessionTTL(sessionTTL))
+	now := time.Date(2026, 9, 26, 12, 0, 0, 0, time.UTC)
+	svc.now = func() time.Time { return now }
+
+	challenge, err := svc.IssueChallenge(ctx, agentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := now.Add(challengeTTL); !challenge.ExpiresAt.Equal(want) {
+		t.Errorf("challenge expiry = %s, want %s", challenge.ExpiresAt, want)
+	}
+	session, err := svc.Redeem(ctx, challenge.ID, sign(t, priv, challenge))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := now.Add(sessionTTL); !session.ExpiresAt.Equal(want) {
+		t.Errorf("session expiry = %s, want %s", session.ExpiresAt, want)
+	}
+
+	now = now.Add(sessionTTL + time.Second)
+	if _, err := svc.Authenticate("Bearer " + session.Token); !errors.Is(err, ErrSessionInvalid) {
+		t.Errorf("session beyond configured TTL = %v, want ErrSessionInvalid", err)
 	}
 }
 
