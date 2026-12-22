@@ -524,9 +524,37 @@ func newSkillWithKey(s Skill) skillWithKey {
 	tags := sortedUnique(s.Tags)
 	input := sortedUnique(s.Input)
 	output := sortedUnique(s.Output)
-	key := strings.Join([]string{s.ID, s.Name, strings.Join(tags, "\x00"),
-		strings.Join(input, "\x00"), strings.Join(output, "\x00")}, "\x00")
-	return skillWithKey{skill: s, key: key, tags: tags, input: input, output: output}
+	groups := [][]string{tags, input, output}
+	size := len(s.ID) + len(s.Name) + 4
+	for _, group := range groups {
+		size += joinedLength(group)
+	}
+	var key strings.Builder
+	key.Grow(size)
+	key.WriteString(s.ID)
+	key.WriteByte(0)
+	key.WriteString(s.Name)
+	for _, group := range groups {
+		key.WriteByte(0)
+		for i, value := range group {
+			if i > 0 {
+				key.WriteByte(0)
+			}
+			key.WriteString(value)
+		}
+	}
+	return skillWithKey{skill: s, key: key.String(), tags: tags, input: input, output: output}
+}
+
+func joinedLength(values []string) int {
+	if len(values) == 0 {
+		return 0
+	}
+	length := len(values) - 1
+	for _, value := range values {
+		length += len(value)
+	}
+	return length
 }
 
 func (e *encoder) bytes() []byte { return []byte(e.b.String()) }

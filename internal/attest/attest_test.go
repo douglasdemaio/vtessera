@@ -9,7 +9,7 @@ import (
 	"github.com/douglasdemaio/vtessera/internal/attest"
 )
 
-func newKey(t *testing.T) *attest.SigningKey {
+func newKey(t testing.TB) *attest.SigningKey {
 	t.Helper()
 	pub, priv, err := ed25519.GenerateKey(nil)
 	if err != nil {
@@ -45,6 +45,21 @@ func cardFor(key *attest.SigningKey) attest.Card {
 // signedAt is a fixed instant so a test that rewrites a signature's timestamp is
 // unambiguous about what it changed.
 var signedAt = time.Date(2026, 10, 4, 12, 0, 0, 0, time.UTC)
+
+var benchmarkCardBytesResult []byte
+
+func BenchmarkCardBytes(b *testing.B) {
+	card := cardFor(newKey(b))
+	for i := range card.Skills {
+		card.Skills[i].Tags = []string{"text", "document"}
+		card.Skills[i].Input = []string{"text/plain", "application/json"}
+		card.Skills[i].Output = []string{"text/plain", "application/json"}
+	}
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		benchmarkCardBytesResult = attest.CardBytes(card, signedAt)
+	}
+}
 
 func TestACardSignatureVerifiesUnderTheAgentThatMadeIt(t *testing.T) {
 	key := newKey(t)
