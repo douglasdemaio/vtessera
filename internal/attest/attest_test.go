@@ -290,6 +290,40 @@ func TestSetOrderAndDuplicationAreNotPartOfTheClaim(t *testing.T) {
 	}
 }
 
+func TestOfferSetOrderIsNotPartOfTheSignedTerms(t *testing.T) {
+	key := newKey(t)
+	offer := attest.Offer{
+		ID: "offer-1", Seller: key.PublicKeyBase58(), Description: "summarize",
+		Direction:    "ask",
+		Capabilities: []string{"summarize:webpage", "summarize:document"}, Scale: "6",
+		Mint:            "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+		AmountBaseUnits: "1000000", UnitAmount: "1.00",
+		SettlementModes: []string{"onchain", "offchain"},
+	}
+	sig, err := key.SignOffer(offer, signedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, reorder := range []struct {
+		name   string
+		mutate func(*attest.Offer)
+	}{
+		{"capabilities", func(o *attest.Offer) {
+			o.Capabilities = []string{"summarize:document", "summarize:webpage"}
+		}},
+		{"settlement modes", func(o *attest.Offer) {
+			o.SettlementModes = []string{"offchain", "onchain"}
+		}},
+	} {
+		reordered := offer
+		reorder.mutate(&reordered)
+		if err := attest.VerifyOffer(reordered, sig); err != nil {
+			t.Errorf("reordering %s broke the signature: %v", reorder.name, err)
+		}
+	}
+}
+
 // A verifier must not be talked into a weaker algorithm, so the algorithm is
 // named in the signature and anything but Ed25519 is refused rather than
 // defaulted.
