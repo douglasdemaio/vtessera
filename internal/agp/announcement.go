@@ -113,7 +113,7 @@ func EntryFor(a CapabilityAnnouncement) (RouteEntry, error) {
 }
 
 func SquadPath(agentID, offerID string) string {
-	return fmt.Sprintf("%s/%s/offer/%s", squadPrefix, agentID, offerID)
+	return squadPrefix + "/" + agentID + "/offer/" + offerID
 }
 
 func directionOf(policy map[string]any) string {
