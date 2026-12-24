@@ -33,7 +33,12 @@ The same handshake-to-receipt flow also exists in [`examples/`](examples/) as
 minimal reference clients — Python, TypeScript, and Go — with no narration and
 nothing to sign beyond the trade itself. Each has its own dependency file and a
 README that goes from a clean environment to a verified receipt in about five
-minutes, and CI runs all three against a local sandbox on every change.
+minutes, and CI runs all three against a local sandbox on every change. For a
+fuller working seller that publishes fixed-price Hugging Face inference offers
+and fulfils them through Inference Providers or an on-demand endpoint, see
+[`examples/hf-seller/`](examples/hf-seller/README.md): it is an external client
+with a stub-mode sandbox journey (`make example-hf-seller`) that needs no HF
+token.
 
 ## Running it
 

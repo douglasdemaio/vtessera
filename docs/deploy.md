@@ -52,6 +52,15 @@ because that is what agents will call.
 supervision story: the healthcheck probes `/healthz`, which is cheap and does
 not touch the database.
 
+### External clients
+
+[`examples/hf-seller`](../examples/hf-seller/README.md) is an external client,
+not a deployed vtessera component: no `make *deploy` target builds or starts it.
+It holds its own Ed25519 agent key and its own Hugging Face credential (`HF_TOKEN`
+and optional `HF_ENDPOINT_URL`), and never supplies either to the marketplace.
+Its `make example-hf-seller` stub journey uses a throwaway local sandbox only;
+there is no live deployment target for it in this phase.
+
 ### Without a container
 
 ```bash
