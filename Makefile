@@ -13,7 +13,7 @@ MCP_TAG ?= 0.1.0
 
 # The validator-backed suite is build-tagged so the hermetic suite never needs a
 # running validator. VTESSERA_TEST_RPC_URL points it at a local test validator.
-.PHONY: all build run test race test-solana test-devnet validator validator-off vet fmt lint tidy clean smoke quickstart examples example-buyer image image-run fly-deploy fly-verify fly-sandbox-deploy fly-sandbox-verify sandbox-reset preflight-live seed-build seed-smoke seed-image seed-fly-deploy seller-build seller-image seller-fly-deploy mcp-build mcp-test mcp-fmt mcp-vet mcp-tidy mcp-image mcp-image-run mcp-image-push mcp-fly-deploy
+.PHONY: all build run test race test-solana test-devnet validator validator-off vet fmt lint tidy clean smoke quickstart examples example-buyer example-hf-seller image image-run fly-deploy fly-verify fly-sandbox-deploy fly-sandbox-verify sandbox-reset preflight-live seed-build seed-smoke seed-image seed-fly-deploy seller-build seller-image seller-fly-deploy mcp-build mcp-test mcp-fmt mcp-vet mcp-tidy mcp-image mcp-image-run mcp-image-push mcp-fly-deploy
 
 # mcp/ is a separate module (see AGENTS.md), so ./... does not reach it. Its checks
 # are wired in here rather than left to memory: a nested module that nothing builds
@@ -158,6 +158,9 @@ examples: build
 # running marketplace; unlike seed-smoke it needs no python.
 example-buyer: build seed-build
 	./scripts/example-buyer.sh $(BINARY) $(SEED_BINARY)
+
+example-hf-seller: build
+	./scripts/example-hf-seller.sh $(BINARY)
 
 # Runs the offer seeder against a throwaway sandbox. The seeder's own tests use a
 # fake marketplace, and a fake can drift from the real endpoints; this is the
