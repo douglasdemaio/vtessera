@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -83,6 +84,36 @@ func TestCapabilitiesForOfferUsesDeclaredAndDerived(t *testing.T) {
 func TestBuildTableForCapabilityRefusesInvalidCapability(t *testing.T) {
 	if _, err := NewRouting().BuildTableForCapability(context.Background(), scopedSource{}, "not-a-capability", nil); !errors.Is(err, ErrInvalidIntent) {
 		t.Errorf("invalid capability = %v, want ErrInvalidIntent", err)
+	}
+}
+
+func TestScopedTableBoundsCandidatesAfterPolicyCompliance(t *testing.T) {
+	now := time.Now()
+	announcements := make([]CapabilityAnnouncement, 0, MaxRoutes+1)
+	// A cheapest-first bound would discard the compliant offer before Route ever
+	// sees it: every cheaper offer refuses the caller's currency.
+	for i := 0; i < MaxRoutes; i++ {
+		o := offer(fmt.Sprintf("noncompliant-%d", i), "alice", "1.00", eurc, domain.SettlementOffchain)
+		announcements = append(announcements, AnnouncementsForOffer(o, agent("alice"), eurcMint(), now)[0])
+	}
+	compliant := offer("compliant", "bob", "2.00", usdc, domain.SettlementOffchain)
+	announcements = append(announcements, AnnouncementsForOffer(compliant, agent("bob"), usdcMint(), now)[0])
+
+	capability := announcements[0].Capability
+	constraints := map[string]any{PolicyCurrencies: []any{usdc}}
+	table, err := NewRouting().BuildTableForCapability(context.Background(), scopedSource(announcements), capability, constraints)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := table.Route(Intent{TargetCapability: capability, Payload: map[string]any{}, PolicyConstraints: constraints})
+	if err != nil {
+		t.Fatalf("the compliant offer must survive the table bound: %v", err)
+	}
+	if result.Route.OfferID != compliant.ID {
+		t.Errorf("route = %s, want the compliant offer %s", result.Route.OfferID, compliant.ID)
+	}
+	if result.Considered != MaxRoutes {
+		t.Errorf("considered = %d, want the bounded set of %d", result.Considered, MaxRoutes)
 	}
 }
 
