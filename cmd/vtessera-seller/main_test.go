@@ -1,9 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"crypto/ed25519"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -141,5 +145,58 @@ func TestExtractTradeIDReadsSupportedTaskEnvelopes(t *testing.T) {
 				t.Fatalf("extractTradeID() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// The reference seller returns a placeholder rather than doing the work, so
+// everything a buyer sees before and after paying has to say so.
+func TestDemoSellerLabelsItselfAsADemo(t *testing.T) {
+	var card, offer map[string]any
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/auth/challenge", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"challengeId": "c", "nonce": "n"})
+	})
+	mux.HandleFunc("/v1/auth/verify", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"token": "tok"})
+	})
+	mux.HandleFunc("/v1/agents/agent/card", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&card)
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	})
+	mux.HandleFunc("/v1/agents/agent/offers", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&offer)
+		writeJSON(w, http.StatusOK, map[string]any{"id": "o1"})
+	})
+	mux.HandleFunc("/v1/trades/t1/accept", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"accepted": true})
+	})
+
+	s := testSeller(t, mux)
+	s.capability = "code:explain"
+	s.price = "0.10"
+	if err := s.publishCard(); err != nil {
+		t.Fatalf("publishCard: %v", err)
+	}
+	if err := s.publishOffer(); err != nil {
+		t.Fatalf("publishOffer: %v", err)
+	}
+	publishedCard, _ := card["card"].(map[string]any)
+	if !strings.Contains(strings.ToLower(fmt.Sprint(publishedCard["name"])), "demo") ||
+		!strings.Contains(strings.ToLower(fmt.Sprint(publishedCard["description"])), "placeholder") {
+		t.Errorf("published card does not label itself as a demo: %v", publishedCard)
+	}
+	if !strings.Contains(strings.ToUpper(fmt.Sprint(offer["description"])), "DEMO") {
+		t.Errorf("published offer does not label itself as a demo: %v", offer)
+	}
+
+	rec := httptest.NewRecorder()
+	s.mux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/task", bytes.NewBufferString(`{"tradeId":"t1"}`)))
+	var out map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	result, _ := out["result"].(string)
+	if !strings.Contains(result, "DEMO placeholder") || !strings.Contains(result, "no code was explained") {
+		t.Errorf("task result does not say it is a placeholder: %q", result)
 	}
 }

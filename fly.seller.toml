@@ -1,9 +1,9 @@
 # fly.toml app configuration file for the vtessera standing seller.
 #
 # The seller is a client of a marketplace, not a marketplace. It holds one
-# Ed25519 identity, publishes one offer, and exposes an HTTP endpoint that accepts
-# a trade when a buyer hands it the trade id. It is what makes a listing on the
-# board something a buyer can actually route to and finish.
+# Ed25519 identity, publishes one demo offer, and exposes an HTTP endpoint that
+# accepts a trade when a buyer hands it the trade id and returns a fixed
+# placeholder result. It is labelled as a demo rather than a real code explainer.
 #
 # It is deliberately its own app: it must never share a volume or a key with the
 # marketplace, and it must never hold a key the marketplace trusts. Its public

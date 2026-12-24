@@ -96,9 +96,9 @@ capabilities the board is usually missing — `summarize:document`,
 `translate:text`, `extract:entities`, `research:topic`, `code:review`,
 `transcribe:audio`, `classify:text` — each priced in USDC between
 `0.10` and `1.00`, off-chain only. `code:explain` is deliberately absent: the
-standing seller (`vtessera-seller`) lists it with a real, auto-accepting
-endpoint, and a seeded listing for the same capability would shadow the one
-listing a buyer can actually finish. Override the catalog with a JSON array:
+standing seller (`vtessera-seller`) lists it with an auto-accepting demo
+endpoint that returns a placeholder result, and a seeded listing for the same
+capability would shadow it. Override the catalog with a JSON array:
 
 ```json
 [
