@@ -558,3 +558,21 @@ func TestMatchAnyOfPropagatesConversionErrors(t *testing.T) {
 		t.Error("an unconvertible have value should error")
 	}
 }
+
+func TestSquadPathUsesAgentAndOffer(t *testing.T) {
+	const want = "Squad_Marketplace/BwrsnX8kdRwMTnbjqdd44Kattm7gq6TN2UfbnQYtTCzw/offer/5f6a1f2e-9c3d-4b8a-a1e7-0d2c64b9f811"
+	if got := SquadPath("BwrsnX8kdRwMTnbjqdd44Kattm7gq6TN2UfbnQYtTCzw", "5f6a1f2e-9c3d-4b8a-a1e7-0d2c64b9f811"); got != want {
+		t.Fatalf("SquadPath() = %q, want %q", got, want)
+	}
+}
+
+var benchmarkSquadPathResult string
+
+func BenchmarkSquadPath(b *testing.B) {
+	const agentID = "BwrsnX8kdRwMTnbjqdd44Kattm7gq6TN2UfbnQYtTCzw"
+	const offerID = "5f6a1f2e-9c3d-4b8a-a1e7-0d2c64b9f811"
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		benchmarkSquadPathResult = SquadPath(agentID, offerID)
+	}
+}
