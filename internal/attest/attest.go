@@ -431,6 +431,13 @@ func (e *encoder) field(name, value string) {
 	e.b.WriteByte('\n')
 }
 
+func (e *encoder) count(name string, n int) {
+	e.b.WriteString(name)
+	e.b.WriteString(".count:")
+	e.b.WriteString(strconv.Itoa(n))
+	e.b.WriteByte('\n')
+}
+
 // list writes a count and then each element.
 //
 // The count goes through a plain counted field of its own rather than through
@@ -439,10 +446,7 @@ func (e *encoder) field(name, value string) {
 // which is well-formed and unambiguous but means every reader has to know that
 // one field is spelled differently from the rest.
 func (e *encoder) list(name string, values []string) {
-	e.b.WriteString(name)
-	e.b.WriteString(".count:")
-	e.b.WriteString(strconv.Itoa(len(values)))
-	e.b.WriteByte('\n')
+	e.count(name, len(values))
 	for i, v := range values {
 		e.field(name+"."+strconv.Itoa(i), v)
 	}
@@ -459,10 +463,7 @@ func (e *encoder) probeResults(name string, results []ProbeResult) {
 	sort.SliceStable(ordered, func(i, j int) bool {
 		return ordered[i].Capability < ordered[j].Capability
 	})
-	e.b.WriteString(name)
-	e.b.WriteString(".count:")
-	e.b.WriteString(strconv.Itoa(len(ordered)))
-	e.b.WriteByte('\n')
+	e.count(name, len(ordered))
 	for i, r := range ordered {
 		prefix := name + "." + strconv.Itoa(i)
 		e.field(prefix+".capability", r.Capability)
@@ -490,10 +491,7 @@ func (e *encoder) skills(name string, skills []Skill) {
 	sort.SliceStable(ordered, func(i, j int) bool {
 		return ordered[i].key < ordered[j].key
 	})
-	e.b.WriteString(name)
-	e.b.WriteString(".count:")
-	e.b.WriteString(strconv.Itoa(len(ordered)))
-	e.b.WriteByte('\n')
+	e.count(name, len(ordered))
 	for i, entry := range ordered {
 		skill := entry.skill
 		prefix := name + "." + strconv.Itoa(i)
