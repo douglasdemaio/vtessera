@@ -411,20 +411,29 @@ func TestVerifyRejectsClaimsMissingRequiredFields(t *testing.T) {
 type fakeLedgerStore struct {
 	Store
 	headEntry     domain.LedgerEntry
+	headEntries   []domain.LedgerEntry
 	headFound     bool
 	headErr       error
+	headCalls     int
 	appendErr     []error
 	appendCalls   int
+	appends       []domain.LedgerAppend
 	appendedEntry domain.LedgerEntry
 }
 
 func (f *fakeLedgerStore) HeadLedgerEntry(ctx context.Context) (domain.LedgerEntry, bool, error) {
+	idx := f.headCalls
+	f.headCalls++
+	if idx < len(f.headEntries) {
+		return f.headEntries[idx], true, f.headErr
+	}
 	return f.headEntry, f.headFound, f.headErr
 }
 
 func (f *fakeLedgerStore) AppendLedgerEntry(ctx context.Context, a domain.LedgerAppend, hashEntry domain.EntryHasher) (domain.LedgerEntry, error) {
 	idx := f.appendCalls
 	f.appendCalls++
+	f.appends = append(f.appends, a)
 	if idx < len(f.appendErr) && f.appendErr[idx] != nil {
 		return domain.LedgerEntry{}, f.appendErr[idx]
 	}
@@ -489,13 +498,17 @@ func TestHeadPropagatesNotFoundAndError(t *testing.T) {
 	}
 }
 
-func TestAppendRetriesOnStaleWriteThenSucceeds(t *testing.T) {
+func TestAppendRetriesAgainstRefreshedHead(t *testing.T) {
 	signer, err := GenerateSigner()
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := domain.LedgerEntry{Seq: 2, Hash: "final"}
 	fs := &fakeLedgerStore{
+		headEntries: []domain.LedgerEntry{
+			{Hash: "old-head"},
+			{Hash: "new-head"},
+		},
 		appendErr:     []error{domain.ErrStale},
 		appendedEntry: want,
 	}
@@ -508,8 +521,17 @@ func TestAppendRetriesOnStaleWriteThenSucceeds(t *testing.T) {
 	if got.Seq != want.Seq || got.Hash != want.Hash {
 		t.Errorf("append() = %+v, want %+v", got, want)
 	}
-	if fs.appendCalls != 2 {
-		t.Errorf("appendCalls = %d, want 2 (one stale retry then success)", fs.appendCalls)
+	if fs.headCalls != 2 {
+		t.Errorf("headCalls = %d, want 2 (one lookup per append attempt)", fs.headCalls)
+	}
+	if len(fs.appends) != 2 {
+		t.Fatalf("append calls = %d, want 2 (one stale retry then success)", len(fs.appends))
+	}
+	if fs.appends[0].PrevHash != "old-head" {
+		t.Errorf("first append prevHash = %q, want old-head", fs.appends[0].PrevHash)
+	}
+	if fs.appends[1].PrevHash != "new-head" {
+		t.Errorf("retry prevHash = %q, want refreshed head new-head", fs.appends[1].PrevHash)
 	}
 }
 
