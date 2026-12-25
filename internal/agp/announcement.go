@@ -65,14 +65,29 @@ func (a CapabilityAnnouncement) Validate() error {
 // table bounds its candidate set after this, so the result contains the cheapest
 // offers rather than the oldest ones that happened to fit in a page.
 func SortAnnouncementsByCost(announcements []CapabilityAnnouncement) {
-	sort.SliceStable(announcements, func(i, j int) bool {
-		left, leftErr := EntryFor(announcements[i])
-		right, rightErr := EntryFor(announcements[j])
-		if leftErr != nil || rightErr != nil {
-			return announcements[i].SquadPath < announcements[j].SquadPath
+	if len(announcements) < 2 {
+		return
+	}
+	type announcementWithCost struct {
+		announcement CapabilityAnnouncement
+		entry        RouteEntry
+		err          error
+	}
+	decorated := make([]announcementWithCost, len(announcements))
+	for i, announcement := range announcements {
+		entry, err := EntryFor(announcement)
+		decorated[i] = announcementWithCost{announcement: announcement, entry: entry, err: err}
+	}
+	sort.SliceStable(decorated, func(i, j int) bool {
+		left, right := decorated[i], decorated[j]
+		if left.err != nil || right.err != nil {
+			return left.announcement.SquadPath < right.announcement.SquadPath
 		}
-		return lessCost(left, right)
+		return lessCost(left.entry, right.entry)
 	})
+	for i := range decorated {
+		announcements[i] = decorated[i].announcement
+	}
 }
 
 func EntryFor(a CapabilityAnnouncement) (RouteEntry, error) {
