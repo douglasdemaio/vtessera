@@ -26,20 +26,15 @@ func (s *Store) CreateTrade(ctx context.Context, t domain.Trade, idempotencyKey 
 
 func (s *Store) GetTrade(ctx context.Context, id string) (domain.Trade, error) {
 	row := s.db.QueryRowContext(ctx, tradeSelect+` WHERE id = ?`, id)
-	t, err := scanTrade(row)
-	if err != nil {
-		return domain.Trade{}, err
-	}
-	acceptances, err := s.tradeAcceptances(ctx, id)
-	if err != nil {
-		return domain.Trade{}, err
-	}
-	t.Acceptances = acceptances
-	return t, nil
+	return s.tradeWithAcceptances(ctx, row)
 }
 
 func (s *Store) GetTradeByIdempotencyKey(ctx context.Context, key string) (domain.Trade, error) {
 	row := s.db.QueryRowContext(ctx, tradeSelect+` WHERE idempotency_key = ?`, key)
+	return s.tradeWithAcceptances(ctx, row)
+}
+
+func (s *Store) tradeWithAcceptances(ctx context.Context, row *sql.Row) (domain.Trade, error) {
 	t, err := scanTrade(row)
 	if err != nil {
 		return domain.Trade{}, err
