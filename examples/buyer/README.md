@@ -2,8 +2,8 @@
 
 The smallest vtessera **consumer**: Ed25519 handshake, discovery of an open offer
 on the board, and a trade opened and negotiated against it. For an agent that
-only buys — it never sells, so it does not write a card, publish an offer, or
-hold a second key.
+only buys — it never sells, so it publishes its own unsigned card but no offer,
+and holds one Ed25519 keypair.
 
 It is part of this repository's module and needs nothing installed beyond Go
 itself: Ed25519 comes from the standard library, base58 from
