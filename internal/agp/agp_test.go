@@ -402,6 +402,23 @@ func TestLessCostTiesOnPathWhenFloatCostsMatch(t *testing.T) {
 	}
 }
 
+func TestSortAnnouncementsByCostPreservesInvalidEntryPathOrdering(t *testing.T) {
+	now := time.Now()
+	cheap := AnnouncementsForOffer(offer("cheap", "alice", "1.00", usdc, domain.SettlementOffchain), agent("alice"), usdcMint(), now)[0]
+	cheap.SquadPath = "z"
+	pricey := AnnouncementsForOffer(offer("pricey", "bob", "2.00", usdc, domain.SettlementOffchain), agent("bob"), usdcMint(), now)[0]
+	pricey.SquadPath = "y"
+	invalid := pricey
+	invalid.SquadPath = "a"
+	invalid.CostAmount = "not-a-number"
+
+	announcements := []CapabilityAnnouncement{pricey, cheap, invalid}
+	SortAnnouncementsByCost(announcements)
+	if announcements[0].SquadPath != "a" || announcements[1].OfferID != "cheap" || announcements[2].OfferID != "pricey" {
+		t.Errorf("order = [%s %s %s], want invalid path first, then valid offers by cost", announcements[0].SquadPath, announcements[1].OfferID, announcements[2].OfferID)
+	}
+}
+
 func TestTableFingerprintHashesCanonicalRoutes(t *testing.T) {
 	table := Table{Entries: map[string][]RouteEntry{
 		"z:last":  {{Path: "path-z", CostAmount: "2.00", CostMint: "mint-z"}},
@@ -605,5 +622,28 @@ func BenchmarkSquadPath(b *testing.B) {
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
 		benchmarkSquadPathResult = SquadPath(agentID, offerID)
+	}
+}
+
+var benchmarkSortAnnouncementsResult []CapabilityAnnouncement
+
+func BenchmarkSortAnnouncementsByCost(b *testing.B) {
+	now := time.Unix(0, 0).UTC()
+	original := make([]CapabilityAnnouncement, MaxRoutes)
+	for i := range original {
+		costIndex := (i * 37) % MaxRoutes
+		id := fmt.Sprintf("offer-%03d", i)
+		amount := fmt.Sprintf("%d.%06d", costIndex, i)
+		original[i] = AnnouncementsForOffer(offer(id, "alice", amount, usdc, domain.SettlementOffchain), agent("alice"), usdcMint(), now)[0]
+	}
+	announcements := make([]CapabilityAnnouncement, len(original))
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		b.StopTimer()
+		copy(announcements, original)
+		b.StartTimer()
+		SortAnnouncementsByCost(announcements)
+		benchmarkSortAnnouncementsResult = announcements
 	}
 }
