@@ -1,6 +1,7 @@
-// Temporary standing seller for one session. It holds an Ed25519 identity,
-// publishes an offer on the marketplace, and exposes an HTTPS-able endpoint (via
-// an ssh tunnel) that accepts a trade when a buyer hands it the trade id. Delete
+// Temporary demo standing seller for one session. It holds an Ed25519 identity,
+// publishes a demo offer on the marketplace, and exposes an HTTPS-able endpoint
+// (via an ssh tunnel) that accepts a trade when a buyer hands it the trade id
+// and returns a fixed placeholder result — not a real code explanation. Delete
 // after the session.
 package main
 
@@ -89,7 +90,7 @@ func main() {
 		log.Fatalf("FAILED: publish offer: %v", err)
 	}
 	go s.keepStocked(*republish)
-	log.Printf("SELLER LIVE: agent %s  capability %s at %s USDC", s.id, s.capability, s.price)
+	log.Printf("SELLER LIVE (DEMO, placeholder result): agent %s  capability %s at %s USDC", s.id, s.capability, s.price)
 	log.Printf("listening on %s, advertised at %s, restocking every %s", *addr, s.public, *republish)
 	log.Fatal(http.ListenAndServe(*addr, s.mux()))
 }
@@ -101,7 +102,7 @@ func (s *seller) mux() *http.ServeMux {
 	})
 	mux.HandleFunc("GET /.well-known/agent-card.json", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{
-			"name": "temp-seller", "version": "0.1.0", "url": s.public,
+			"name": "standing seller (demo)", "version": "0.1.0", "url": s.public,
 			"capabilities": []string{s.capability},
 		})
 	})
@@ -148,7 +149,7 @@ func (s *seller) handleTask(w http.ResponseWriter, r *http.Request) {
 		"accepted": true,
 		"tradeId":  tradeID,
 		"agentId":  s.id,
-		"result":   "explained: this is where the seller's work product would go",
+		"result":   "DEMO placeholder: this is where the seller's work product would go; no code was explained",
 	})
 }
 
@@ -172,8 +173,8 @@ func (s *seller) accept(tradeID string) error {
 
 func (s *seller) publishCard() error {
 	_, err := s.callAuthed("/v1/agents/"+s.id+"/card", map[string]any{"card": map[string]any{
-		"name":            "standing seller",
-		"description":     "Explains code. A standing seller for the marketplace.",
+		"name":            "standing seller (demo)",
+		"description":     "Demo standing seller for the marketplace: accepts code:explain trades and returns a fixed placeholder result, not a real code explanation.",
 		"version":         "0.1.0",
 		"url":             s.public,
 		"publicKey":       s.id,
@@ -187,7 +188,7 @@ func (s *seller) publishCard() error {
 func (s *seller) publishOffer() error {
 	offer, err := s.callAuthed("/v1/agents/"+s.id+"/offers", map[string]any{
 		"direction":       "ask",
-		"description":     "Explain a function or file in plain language.",
+		"description":     "DEMO placeholder only: accepts a code:explain trade and returns a fixed demo string, not a real explanation.",
 		"capabilities":    []string{s.capability},
 		"priceAmount":     s.price,
 		"priceMint":       usdc,
@@ -196,7 +197,7 @@ func (s *seller) publishOffer() error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("OFFER %v live at %s USDC, endpoint %s\n", offer["id"], s.price, s.public)
+	fmt.Printf("OFFER %v live (DEMO, placeholder result) at %s USDC, endpoint %s\n", offer["id"], s.price, s.public)
 	return nil
 }
 
