@@ -30,8 +30,8 @@ func testMux(t *testing.T) http.Handler {
 // A discovering client reads the card as JSON, and it is told to connect back to
 // the host it fetched it from.
 func TestTheServerCardIsServedAsJSONAtTheTransportPath(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "https://vtessera-mcp.fly.dev/mcp/server-card", nil)
-	req.Host = "vtessera-mcp.fly.dev"
+	req := httptest.NewRequest(http.MethodGet, "https://mcp.example.invalid/mcp/server-card", nil)
+	req.Host = "mcp.example.invalid"
 	req.Header.Set("X-Forwarded-Proto", "https")
 	rec := httptest.NewRecorder()
 	testMux(t).ServeHTTP(rec, req)
@@ -49,7 +49,7 @@ func TestTheServerCardIsServedAsJSONAtTheTransportPath(t *testing.T) {
 	if card.Name != mcpserver.CardName {
 		t.Errorf("card names %q, want %q", card.Name, mcpserver.CardName)
 	}
-	if len(card.Remotes) != 1 || card.Remotes[0].URL != "https://vtessera-mcp.fly.dev/mcp" {
+	if len(card.Remotes) != 1 || card.Remotes[0].URL != "https://mcp.example.invalid/mcp" {
 		t.Errorf("card remotes = %+v, want the request's own host", card.Remotes)
 	}
 }
@@ -58,7 +58,7 @@ func TestTheServerCardIsServedAsJSONAtTheTransportPath(t *testing.T) {
 // answer a status line rather than the handler's rejection.
 func TestTheMCPPathAnswersAProbeWithGET(t *testing.T) {
 	rec := httptest.NewRecorder()
-	testMux(t).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "https://vtessera-mcp.fly.dev/mcp", nil))
+	testMux(t).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "https://mcp.example.invalid/mcp", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d, want 200", rec.Code)
 	}
@@ -70,7 +70,7 @@ func TestTheMCPPathAnswersAProbeWithGET(t *testing.T) {
 // A POST to the transport is the MCP handler's, not the probe's: it must not come
 // back with the plain-text status line a directory would read as success.
 func TestAPostToTheMCPPathIsNotTheProbe(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPost, "https://vtessera-mcp.fly.dev/mcp", strings.NewReader("{}"))
+	req := httptest.NewRequest(http.MethodPost, "https://mcp.example.invalid/mcp", strings.NewReader("{}"))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	testMux(t).ServeHTTP(rec, req)
@@ -83,13 +83,13 @@ func TestAPostToTheMCPPathIsNotTheProbe(t *testing.T) {
 // still learns the process is up; a non-GET there is a miss, not a probe.
 func TestUnknownPathsProbeOnGETAndMissOtherwise(t *testing.T) {
 	rec := httptest.NewRecorder()
-	testMux(t).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "https://vtessera-mcp.fly.dev/healthz", nil))
+	testMux(t).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "https://mcp.example.invalid/healthz", nil))
 	if rec.Code != http.StatusOK {
 		t.Errorf("GET /healthz gave %d, want 200", rec.Code)
 	}
 
 	rec = httptest.NewRecorder()
-	testMux(t).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "https://vtessera-mcp.fly.dev/healthz", nil))
+	testMux(t).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "https://mcp.example.invalid/healthz", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("POST /healthz gave %d, want 404", rec.Code)
 	}

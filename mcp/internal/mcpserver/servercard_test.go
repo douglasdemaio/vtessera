@@ -24,7 +24,7 @@ func cardForTest(t *testing.T) ServerCard {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return New(client, "https://vtessera.fly.dev").Card("https://vtessera-mcp.fly.dev/mcp")
+	return New(client, "https://vtessera.fly.dev").Card("https://mcp.example.invalid/mcp")
 }
 
 // The card has to satisfy the extension's schema, or a client that validates it
@@ -88,9 +88,9 @@ func TestTheServerCardNamesTheSameServerAsTheListing(t *testing.T) {
 	}
 }
 
-// The card advertises one streamable-http endpoint, and it must be the endpoint
-// the registry listing sends clients to.
-func TestTheServerCardAdvertisesTheListedEndpoint(t *testing.T) {
+// The listing ships the stdio package only: a hosted remote that is not kept up
+// would send clients to a dead endpoint and withhold the directory entry beside it.
+func TestTheListingAdvertisesNoHostedRemote(t *testing.T) {
 	var listing struct {
 		Remotes []struct {
 			Type string `json:"type"`
@@ -100,15 +100,7 @@ func TestTheServerCardAdvertisesTheListedEndpoint(t *testing.T) {
 	if err := json.Unmarshal(readJSON(t, listingPath), &listing); err != nil {
 		t.Fatal(err)
 	}
-	if len(listing.Remotes) == 0 {
-		t.Fatal("the listing advertises no remote endpoint to compare against")
-	}
-	got := cardForTest(t).Remotes
-	if len(got) != 1 {
-		t.Fatalf("the card advertises %d endpoints, want exactly one", len(got))
-	}
-	if got[0].Type != listing.Remotes[0].Type || got[0].URL != listing.Remotes[0].URL {
-		t.Errorf("card advertises %s %s, the listing advertises %s %s",
-			got[0].Type, got[0].URL, listing.Remotes[0].Type, listing.Remotes[0].URL)
+	if len(listing.Remotes) != 0 {
+		t.Errorf("the listing advertises %d remotes, want none", len(listing.Remotes))
 	}
 }

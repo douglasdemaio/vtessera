@@ -67,27 +67,29 @@ Two answers deserve a careful read, and the server instructions say so:
 
 ## Discovery
 
-A hosted server publishes an **MCP Server Card** at `GET /mcp/server-card` — the
-location the [Server Cards extension](https://github.com/modelcontextprotocol/ext-server-card)
+An instance serving streamable HTTP publishes an **MCP Server Card** at
+`GET /mcp/server-card` — the location the
+[Server Cards extension](https://github.com/modelcontextprotocol/ext-server-card)
 reserves relative to the transport URL. It is a static document describing identity,
 transport and repository, served before a client speaks MCP so a directory can find
 and connect without one. Following the extension, it does not list tools: those stay
 subject to the protocol's own `tools/list`, and a copy here would be a second
 description of the tool set that nothing keeps in step with the first.
 
-The transport URL in the card is built from the request, so a client that fetched it
-from `vtessera-mcp.fly.dev` is told to connect back there; nothing about the hostname
-is configured. `internal/mcpserver/servercard_test.go` validates the card against
-`registry/server-card.schema.json` and holds its name, version, website, repository
-and endpoint equal to the registry listing's, so the two advertisements cannot drift.
+The transport URL in the card is built from the request, so nothing about the
+hostname is configured. `internal/mcpserver/servercard_test.go` validates the card
+against `registry/server-card.schema.json` and holds its name, version, website
+and repository equal to the registry listing's, so the two advertisements cannot
+drift.
 
 ## Registry listing
 
 [`registry/server.json`](registry/server.json) is the listing for the official
 MCP Registry, and it is published: `io.github.douglasdemaio/vtessera@0.1.0`,
-with the hosted endpoint `https://vtessera-mcp.fly.dev/mcp` as its remote and
-`ghcr.io/douglasdemaio/vtessera-mcp:0.1.0` as its OCI package. Check the file
-without publishing:
+shipping `ghcr.io/douglasdemaio/vtessera-mcp:0.1.0` as its stdio OCI package and
+advertising no hosted remote. A client runs the package pointed at
+`https://vtessera.fly.dev` via `VTESSERA_BASE_URL`. Check the file without
+publishing:
 
 ```bash
 mcp-publisher validate mcp/registry/server.json
