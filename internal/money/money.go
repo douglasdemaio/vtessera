@@ -122,12 +122,21 @@ func (a Amount) BaseUnits(decimals int) (uint64, error) {
 	if len(fraction) > decimals {
 		return 0, fmt.Errorf("%w: %d fraction digits given, mint has %d", ErrTooPrecise, len(fraction), decimals)
 	}
-	digits := integer + fraction + strings.Repeat("0", decimals-len(fraction))
-	digits = strings.TrimLeft(digits, "0")
-	if digits == "" {
+	var digits [MaxIntegerDigits + MaxFractionDigits]byte
+	n := copy(digits[:], integer)
+	n += copy(digits[n:], fraction)
+	for range decimals - len(fraction) {
+		digits[n] = '0'
+		n++
+	}
+	start := 0
+	for start < n && digits[start] == '0' {
+		start++
+	}
+	if start == n {
 		return 0, nil
 	}
-	units, err := strconv.ParseUint(digits, 10, 64)
+	units, err := strconv.ParseUint(string(digits[start:n]), 10, 64)
 	if err != nil {
 		return 0, fmt.Errorf("%w: %v", ErrOverflow, err)
 	}
