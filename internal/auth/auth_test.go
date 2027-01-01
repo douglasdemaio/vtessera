@@ -42,6 +42,31 @@ func sign(t *testing.T, priv ed25519.PrivateKey, challenge domain.Challenge) str
 	return base64.StdEncoding.EncodeToString(sig)
 }
 
+type purgeCall struct {
+	before time.Time
+	limit  int
+}
+
+type challengeSweepStore struct {
+	purgeCalls chan purgeCall
+}
+
+func (s *challengeSweepStore) CreateChallenge(context.Context, domain.Challenge) error {
+	return nil
+}
+
+func (s *challengeSweepStore) ConsumeChallenge(context.Context, string, time.Time) (domain.Challenge, error) {
+	return domain.Challenge{}, domain.ErrNotFound
+}
+
+func (s *challengeSweepStore) DeleteExpiredChallenges(_ context.Context, before time.Time, limit int) (int64, error) {
+	select {
+	case s.purgeCalls <- purgeCall{before: before, limit: limit}:
+	default:
+	}
+	return 0, nil
+}
+
 var benchmarkMessageResult []byte
 
 func BenchmarkMessage(b *testing.B) {
@@ -283,5 +308,43 @@ func TestPurgeRemovesExpiredChallengesAndKeepsLiveOnes(t *testing.T) {
 	}
 	if again, err := svc.PurgeExpired(ctx); err != nil || again != 0 {
 		t.Errorf("second purge = %d, %v, want nothing left to take", again, err)
+	}
+}
+
+func TestChallengeSweeperPurgesOnTickAndStopsWithContext(t *testing.T) {
+	st := &challengeSweepStore{purgeCalls: make(chan purgeCall, 1)}
+	svc, err := New(st, make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 9, 26, 12, 0, 0, 0, time.UTC)
+	svc.now = func() time.Time { return now }
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		svc.RunChallengeSweeper(ctx, time.Millisecond)
+	}()
+
+	select {
+	case call := <-st.purgeCalls:
+		if !call.before.Equal(now) {
+			t.Errorf("purge cutoff = %s, want %s", call.before, now)
+		}
+		if call.limit != purgeBatch {
+			t.Errorf("purge limit = %d, want %d", call.limit, purgeBatch)
+		}
+	case <-time.After(time.Second):
+		cancel()
+		<-done
+		t.Fatal("challenge sweeper did not purge on its first tick")
+	}
+
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("challenge sweeper did not stop after context cancellation")
 	}
 }
