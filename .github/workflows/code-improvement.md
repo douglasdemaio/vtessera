@@ -117,8 +117,9 @@ safe-outputs:
     max: 1
     expires: 7
     protected-files: fallback-to-issue
-  push-to-pull-request-branch:
+  push-to-pull-request-branch: {}
   merge-pull-request:
+    allowed-base-branches: [main]
   threat-detection:
     continue-on-error: false
     retries: 2
