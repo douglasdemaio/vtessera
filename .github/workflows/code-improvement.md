@@ -7,8 +7,6 @@ intent: >-
   confidence.
 on:
   schedule: daily on weekdays
-  push:
-    branches: [main]
   skip-if-match: 'is:issue is:open label:code-improvement-paused'
   steps:
     - name: Skip scheduled runs when too many workflow PRs are open
@@ -88,6 +86,9 @@ network:
     - defaults
     - go
     - opencode.ai
+    - "api.anthropic.com"
+    - "proxy.golang.org"
+    - "storage.googleapis.com"
 steps:
   - name: Set up Go toolchain
     id: go
