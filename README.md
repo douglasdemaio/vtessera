@@ -182,8 +182,9 @@ somebody else's name. Every trade route already refuses an actor that is not the
 buyer or the seller.
 
 Request rate limiting is on by default — see [Request rate limits](#request-rate-limits)
-below. The service is meant to sit behind a TLS terminator, and every read is
-public by design.
+below. The service is meant to sit behind a TLS terminator. Discovery and ledger
+reads are public by design; trade, tessera, and limits reads require an agent
+session, and admin reads require the operator credential.
 
 ```sh
 make test   # unit and HTTP end-to-end tests
