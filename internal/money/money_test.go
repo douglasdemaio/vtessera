@@ -72,6 +72,29 @@ func TestBaseUnits(t *testing.T) {
 	}
 }
 
+var benchmarkBaseUnitsResult uint64
+
+func BenchmarkAmountBaseUnits(b *testing.B) {
+	cases := []struct {
+		name     string
+		amount   Amount
+		decimals int
+	}{
+		{"integer", MustParse("25"), 0},
+		{"whole_at_scale", MustParse("1"), 6},
+		{"fraction", MustParse("0.5"), 6},
+		{"maximum", MustParse("18446744073709.551615"), 6},
+	}
+	for _, tc := range cases {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				benchmarkBaseUnitsResult, _ = tc.amount.BaseUnits(tc.decimals)
+			}
+		})
+	}
+}
+
 func TestCmp(t *testing.T) {
 	cases := []struct {
 		a, b string

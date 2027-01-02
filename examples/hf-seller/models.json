@@ -1,0 +1,76 @@
+{
+  "models": [
+    {
+      "model": "meta-llama/Llama-3.3-70B-Instruct",
+      "provider": "hf-router",
+      "capability": "llm:chat",
+      "baseUsd": "0.0268",
+      "markupUsd": "0.0005",
+      "endpointBacked": false
+    },
+    {
+      "model": "zai-org/GLM-4.7-Flash",
+      "provider": "hf-router",
+      "capability": "llm:chat",
+      "baseUsd": "0.0018",
+      "markupUsd": "0.0005",
+      "endpointBacked": false
+    },
+    {
+      "model": "Qwen/Qwen3-Coder-480B-A35B-Instruct",
+      "provider": "hf-router",
+      "capability": "code:generate",
+      "baseUsd": "0.0034",
+      "markupUsd": "0.0005",
+      "endpointBacked": true
+    },
+    {
+      "model": "moonshotai/Kimi-K2.6",
+      "provider": "hf-router",
+      "capability": "llm:chat",
+      "baseUsd": "0.0042",
+      "markupUsd": "0.0005",
+      "endpointBacked": false
+    },
+    {
+      "model": "deepseek-ai/DeepSeek-V3.2",
+      "provider": "hf-router",
+      "capability": "llm:chat",
+      "baseUsd": "0.0028",
+      "markupUsd": "0.0005",
+      "endpointBacked": false
+    },
+    {
+      "model": "openai/gpt-oss-120b",
+      "provider": "hf-router",
+      "capability": "llm:chat",
+      "baseUsd": "0.0150",
+      "markupUsd": "0.0005",
+      "endpointBacked": false
+    },
+    {
+      "model": "zai-org/GLM-4.7",
+      "provider": "hf-router",
+      "capability": "llm:chat",
+      "baseUsd": "0.0100",
+      "markupUsd": "0.0005",
+      "endpointBacked": false
+    },
+    {
+      "model": "Qwen/Qwen3-Coder-30B-A3B-Instruct",
+      "provider": "hf-router",
+      "capability": "code:generate",
+      "baseUsd": "0.0009",
+      "markupUsd": "0.0005",
+      "endpointBacked": false
+    },
+    {
+      "model": "meta-llama/Llama-3.1-8B-Instruct",
+      "provider": "hf-router",
+      "capability": "llm:chat",
+      "baseUsd": "0.0004",
+      "markupUsd": "0.0005",
+      "endpointBacked": false
+    }
+  ]
+}

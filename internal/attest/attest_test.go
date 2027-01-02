@@ -9,7 +9,7 @@ import (
 	"github.com/douglasdemaio/vtessera/internal/attest"
 )
 
-func newKey(t *testing.T) *attest.SigningKey {
+func newKey(t testing.TB) *attest.SigningKey {
 	t.Helper()
 	pub, priv, err := ed25519.GenerateKey(nil)
 	if err != nil {
@@ -45,6 +45,21 @@ func cardFor(key *attest.SigningKey) attest.Card {
 // signedAt is a fixed instant so a test that rewrites a signature's timestamp is
 // unambiguous about what it changed.
 var signedAt = time.Date(2026, 10, 4, 12, 0, 0, 0, time.UTC)
+
+var benchmarkCardBytesResult []byte
+
+func BenchmarkCardBytes(b *testing.B) {
+	card := cardFor(newKey(b))
+	for i := range card.Skills {
+		card.Skills[i].Tags = []string{"text", "document"}
+		card.Skills[i].Input = []string{"text/plain", "application/json"}
+		card.Skills[i].Output = []string{"text/plain", "application/json"}
+	}
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		benchmarkCardBytesResult = attest.CardBytes(card, signedAt)
+	}
+}
 
 func TestACardSignatureVerifiesUnderTheAgentThatMadeIt(t *testing.T) {
 	key := newKey(t)
@@ -272,6 +287,40 @@ func TestSetOrderAndDuplicationAreNotPartOfTheClaim(t *testing.T) {
 	duplicated.Capabilities = []string{"b:two", "a:one", "a:one"}
 	if err := attest.VerifyCard(duplicated, sig); err != nil {
 		t.Errorf("a repeated entry broke the signature: %v", err)
+	}
+}
+
+func TestOfferSetOrderIsNotPartOfTheSignedTerms(t *testing.T) {
+	key := newKey(t)
+	offer := attest.Offer{
+		ID: "offer-1", Seller: key.PublicKeyBase58(), Description: "summarize",
+		Direction:    "ask",
+		Capabilities: []string{"summarize:webpage", "summarize:document"}, Scale: "6",
+		Mint:            "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+		AmountBaseUnits: "1000000", UnitAmount: "1.00",
+		SettlementModes: []string{"onchain", "offchain"},
+	}
+	sig, err := key.SignOffer(offer, signedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, reorder := range []struct {
+		name   string
+		mutate func(*attest.Offer)
+	}{
+		{"capabilities", func(o *attest.Offer) {
+			o.Capabilities = []string{"summarize:document", "summarize:webpage"}
+		}},
+		{"settlement modes", func(o *attest.Offer) {
+			o.SettlementModes = []string{"offchain", "onchain"}
+		}},
+	} {
+		reordered := offer
+		reorder.mutate(&reordered)
+		if err := attest.VerifyOffer(reordered, sig); err != nil {
+			t.Errorf("reordering %s broke the signature: %v", reorder.name, err)
+		}
 	}
 }
 

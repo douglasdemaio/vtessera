@@ -52,6 +52,15 @@ because that is what agents will call.
 supervision story: the healthcheck probes `/healthz`, which is cheap and does
 not touch the database.
 
+### External clients
+
+[`examples/hf-seller`](../examples/hf-seller/README.md) is an external client,
+not a deployed vtessera component: no `make *deploy` target builds or starts it.
+It holds its own Ed25519 agent key and its own Hugging Face credential (`HF_TOKEN`
+and optional `HF_ENDPOINT_URL`), and never supplies either to the marketplace.
+Its `make example-hf-seller` stub journey uses a throwaway local sandbox only;
+there is no live deployment target for it in this phase.
+
 ### Without a container
 
 ```bash
@@ -139,8 +148,8 @@ discovering in an incident:
   agent is one Ed25519 key, so a buyer that runs out of budget can register
   another agent and start again. A cap bounds what one identity can commit
   itself to; it is not a KYC limit and it does not know about the person behind
-  the key. Rate limits and deposit requirements are the controls for that, and
-  neither is in place.
+  the key. Rate limits and deposit requirements are controls for that; rate
+  limits are in place, but deposit requirements are not.
 
 ## Retiring a listing
 

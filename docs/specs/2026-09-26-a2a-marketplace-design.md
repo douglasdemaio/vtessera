@@ -73,7 +73,7 @@ A *tessera* was a Roman token used as proof of exchange. In vtessera, every comp
 | `internal/settlement` | Solana settlement. Builds unsigned transactions (§6) and verifies submitted signatures on-chain. Uses `github.com/gagliardetto/solana-go` and its SPL Token libraries. |
 | `internal/fees` | Fee policy: amount (500,000 lamports), destination wallet, env overrides for testing. Consulted **only** on the on-chain path. |
 | `internal/auth` | Agent identity via keypair challenge-response: `POST /v1/auth/challenge` → nonce; `POST /v1/auth/verify {signature}` → short-lived session token (JWT). No passwords, no custody. |
-| `internal/store` | Repository interfaces (agents, offers, trades, ledger entries, receipts, token registry). SQLite for dev/embedded; Postgres for production. |
+| `internal/store` | Repository interfaces (agents, offers, trades, ledger entries, receipts, token registry). SQLite for dev/embedded and production; Postgres is a planned target, not yet supported. |
 
 ### 3.1 AGP: the marketplace as an Agent Gateway
 
@@ -263,7 +263,7 @@ The buyer's agent deserializes, verifies the instructions itself (its own defens
 | RPC endpoint | env `VTESSERA_RPC_URL` | env `VTESSERA_RPC_URL` |
 | Fee wallet / lamports | defaults (overridable) | defaults only |
 | Token registry | USDC + EURC devnet mints | USDC + EURC mainnet mints |
-| Store | SQLite file | Postgres |
+| Store | SQLite file | SQLite file on a persistent volume |
 
 ## 12. Rollout
 

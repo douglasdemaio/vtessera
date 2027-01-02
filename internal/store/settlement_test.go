@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/douglasdemaio/vtessera/internal/cluster"
 	"github.com/douglasdemaio/vtessera/internal/domain"
 	"github.com/douglasdemaio/vtessera/internal/money"
 )
@@ -219,6 +220,58 @@ func TestExpireSettlementRequests(t *testing.T) {
 	// A fresh request is allowed again once the old one is retired.
 	if _, err := s.CreateSettlementRequest(ctx, testRequest("t1", "req-2", now, 90*time.Second)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestClusterExpiryRetiresOnlyMismatchedIssuedRequests(t *testing.T) {
+	tests := []struct {
+		name       string
+		stored     cluster.Cluster
+		wantCount  int64
+		wantStatus domain.SettlementStatus
+	}{
+		{name: "same cluster", stored: cluster.MainnetBeta, wantCount: 0, wantStatus: domain.SettlementIssued},
+		{name: "different cluster", stored: cluster.Devnet, wantCount: 1, wantStatus: domain.SettlementExpired},
+		{name: "pre-cluster request", stored: "", wantCount: 1, wantStatus: domain.SettlementExpired},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			s := testStore(t)
+			seedOnchainTrade(t, s, "t1")
+			now := time.Now().UTC().Truncate(time.Millisecond)
+			request := testRequest("t1", "req-1", now, 90*time.Second)
+			request.Cluster = tc.stored
+			if _, err := s.CreateSettlementRequest(ctx, request); err != nil {
+				t.Fatal(err)
+			}
+
+			expiredAt := now.Add(time.Minute)
+			count, err := s.ExpireSettlementRequestsForCluster(ctx, "t1", cluster.MainnetBeta, expiredAt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if count != tc.wantCount {
+				t.Errorf("expired = %d, want %d", count, tc.wantCount)
+			}
+			got, err := s.GetSettlementRequest(ctx, "t1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Status != tc.wantStatus {
+				t.Errorf("status = %s, want %s", got.Status, tc.wantStatus)
+			}
+			wantUpdatedAt := now
+			if tc.wantCount == 1 {
+				wantUpdatedAt = expiredAt
+			}
+			if !got.UpdatedAt.Equal(wantUpdatedAt) {
+				t.Errorf("updatedAt = %s, want %s", got.UpdatedAt, wantUpdatedAt)
+			}
+			if again, err := s.ExpireSettlementRequestsForCluster(ctx, "t1", cluster.MainnetBeta, expiredAt.Add(time.Minute)); err != nil || again != 0 {
+				t.Errorf("second expiry = %d, %v, want no additional request retired", again, err)
+			}
+		})
 	}
 }
 

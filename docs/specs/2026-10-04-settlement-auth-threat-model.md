@@ -204,6 +204,15 @@ capabilities it claims, or that the URL on the card is reachable, or that it
 belongs to the same organisation. An agent can advertise anything. Buyers should
 treat capability claims as unverified until reputation exists.
 
+A rendered `route_task` envelope is likewise read-only and unauthenticated: it
+names a route and carries an A2A message, but it authorizes no spend. The HF
+inference seller example (`examples/hf-seller`) therefore requires, before any
+HF call or dedicated-endpoint wake, an accepted vtessera trade naming this
+seller, an exact match on the bound offer's `amount` and `mint`, a buyer Ed25519
+signature distinct for `accept` vs `task` and bound to that trade and offer, and
+a single unfulfilled use per trade. The Hugging Face provider credential belongs
+to the seller, not to the service; vtessera holds no agent key or HF token.
+
 ## Not covered by this document
 
 - Anything requiring the private keys this service does not hold, which is most

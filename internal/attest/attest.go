@@ -536,6 +536,13 @@ func (e *encoder) field(name, value string) {
 	e.b.WriteByte('\n')
 }
 
+func (e *encoder) count(name string, n int) {
+	e.b.WriteString(name)
+	e.b.WriteString(".count:")
+	e.b.WriteString(strconv.Itoa(n))
+	e.b.WriteByte('\n')
+}
+
 // list writes a count and then each element.
 //
 // The count goes through a plain counted field of its own rather than through
@@ -544,10 +551,7 @@ func (e *encoder) field(name, value string) {
 // which is well-formed and unambiguous but means every reader has to know that
 // one field is spelled differently from the rest.
 func (e *encoder) list(name string, values []string) {
-	e.b.WriteString(name)
-	e.b.WriteString(".count:")
-	e.b.WriteString(strconv.Itoa(len(values)))
-	e.b.WriteByte('\n')
+	e.count(name, len(values))
 	for i, v := range values {
 		e.field(name+"."+strconv.Itoa(i), v)
 	}
@@ -564,10 +568,7 @@ func (e *encoder) probeResults(name string, results []ProbeResult) {
 	sort.SliceStable(ordered, func(i, j int) bool {
 		return ordered[i].Capability < ordered[j].Capability
 	})
-	e.b.WriteString(name)
-	e.b.WriteString(".count:")
-	e.b.WriteString(strconv.Itoa(len(ordered)))
-	e.b.WriteByte('\n')
+	e.count(name, len(ordered))
 	for i, r := range ordered {
 		prefix := name + "." + strconv.Itoa(i)
 		e.field(prefix+".capability", r.Capability)
@@ -595,10 +596,7 @@ func (e *encoder) skills(name string, skills []Skill) {
 	sort.SliceStable(ordered, func(i, j int) bool {
 		return ordered[i].key < ordered[j].key
 	})
-	e.b.WriteString(name)
-	e.b.WriteString(".count:")
-	e.b.WriteString(strconv.Itoa(len(ordered)))
-	e.b.WriteByte('\n')
+	e.count(name, len(ordered))
 	for i, entry := range ordered {
 		skill := entry.skill
 		prefix := name + "." + strconv.Itoa(i)
@@ -629,9 +627,37 @@ func newSkillWithKey(s Skill) skillWithKey {
 	tags := sortedUnique(s.Tags)
 	input := sortedUnique(s.Input)
 	output := sortedUnique(s.Output)
-	key := strings.Join([]string{s.ID, s.Name, strings.Join(tags, "\x00"),
-		strings.Join(input, "\x00"), strings.Join(output, "\x00")}, "\x00")
-	return skillWithKey{skill: s, key: key, tags: tags, input: input, output: output}
+	groups := [][]string{tags, input, output}
+	size := len(s.ID) + len(s.Name) + 4
+	for _, group := range groups {
+		size += joinedLength(group)
+	}
+	var key strings.Builder
+	key.Grow(size)
+	key.WriteString(s.ID)
+	key.WriteByte(0)
+	key.WriteString(s.Name)
+	for _, group := range groups {
+		key.WriteByte(0)
+		for i, value := range group {
+			if i > 0 {
+				key.WriteByte(0)
+			}
+			key.WriteString(value)
+		}
+	}
+	return skillWithKey{skill: s, key: key.String(), tags: tags, input: input, output: output}
+}
+
+func joinedLength(values []string) int {
+	if len(values) == 0 {
+		return 0
+	}
+	length := len(values) - 1
+	for _, value := range values {
+		length += len(value)
+	}
+	return length
 }
 
 func (e *encoder) bytes() []byte { return []byte(e.b.String()) }

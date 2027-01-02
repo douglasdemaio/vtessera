@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/douglasdemaio/vtessera/internal/attest"
 	"github.com/mr-tron/base58"
@@ -278,7 +279,15 @@ func (s *Signer) KeyID(key ed25519.PublicKey) string {
 }
 
 func EntryHash(seq int64, prevHash, payloadHash string) string {
-	sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s", chainDomain, seq, prevHash, payloadHash)))
+	input := make([]byte, 0, len(chainDomain)+len(prevHash)+len(payloadHash)+3+20)
+	input = append(input, chainDomain...)
+	input = append(input, '|')
+	input = strconv.AppendInt(input, seq, 10)
+	input = append(input, '|')
+	input = append(input, prevHash...)
+	input = append(input, '|')
+	input = append(input, payloadHash...)
+	sum := sha256.Sum256(input)
 	return hex.EncodeToString(sum[:])
 }
 

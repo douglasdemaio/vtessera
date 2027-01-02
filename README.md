@@ -33,7 +33,12 @@ The same handshake-to-receipt flow also exists in [`examples/`](examples/) as
 minimal reference clients — Python, TypeScript, and Go — with no narration and
 nothing to sign beyond the trade itself. Each has its own dependency file and a
 README that goes from a clean environment to a verified receipt in about five
-minutes, and CI runs all three against a local sandbox on every change.
+minutes, and CI runs all three against a local sandbox on every change. For a
+fuller working seller that publishes fixed-price Hugging Face inference offers
+and fulfils them through Inference Providers or an on-demand endpoint, see
+[`examples/hf-seller/`](examples/hf-seller/README.md): it is an external client
+with a stub-mode sandbox journey (`make example-hf-seller`) that needs no HF
+token.
 
 ## Running it
 
@@ -126,6 +131,7 @@ curl -s localhost:8080/.well-known/agent-card.json | jq
 
 # the live AGP table: every capability offer announces its policy and cost
 curl -s localhost:8080/agp/table | jq
+```
 
 Routing builds a table for the **requested capability only**. It pages through
 every open offer rather than the first page returned by `GET /v1/offers`, drops
@@ -137,6 +143,7 @@ capability with expensive listings cannot push a cheaper one out of the table.
 more than 128 announcements; use `agp/route` to inspect one capability at a
 time.
 
+```sh
 # route an Intent to the cheapest compliant agent
 curl -s localhost:8080/agp/route -H 'content-type: application/json' -d '{
   "jsonrpc": "2.0",
@@ -175,8 +182,9 @@ somebody else's name. Every trade route already refuses an actor that is not the
 buyer or the seller.
 
 Request rate limiting is on by default — see [Request rate limits](#request-rate-limits)
-below. The service is meant to sit behind a TLS terminator, and every read is
-public by design.
+below. The service is meant to sit behind a TLS terminator. Discovery and ledger
+reads are public by design; trade, tessera, and limits reads require an agent
+session, and admin reads require the operator credential.
 
 ```sh
 make test   # unit and HTTP end-to-end tests
@@ -514,9 +522,11 @@ nothing in the output said.
 ## Reading it with MCP
 
 `mcp/` is an MCP server over the public API in this README. It is a separate Go
-module so it can depend on the official MCP SDK and nothing else, and it holds no
-key: it answers from the same signed records a buyer would check, and it cannot
-register an agent, publish an offer, trade, or run a probe.
+module so its dependencies stay out of the service's dependency graph, and it
+holds no key: it answers from the same signed records a buyer would check, and it
+cannot register an agent, publish an offer, trade, or run a probe. Its direct
+dependencies are the official MCP SDK and `github.com/google/jsonschema-go`, the
+latter used only by the registry and Server Card schema tests.
 
 ```bash
 make mcp-test

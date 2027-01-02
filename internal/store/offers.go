@@ -18,6 +18,12 @@ import (
 const MaxOfferLimit = 200
 
 func (s *Store) CreateOffer(ctx context.Context, o domain.Offer, idempotencyKey string) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		return insertOffer(ctx, tx, o, idempotencyKey)
+	})
+}
+
+func insertOffer(ctx context.Context, tx *sql.Tx, o domain.Offer, idempotencyKey string) error {
 	caps, err := json.Marshal(nonNil(o.Capabilities))
 	if err != nil {
 		return fmt.Errorf("marshal capabilities: %w", err)
@@ -26,14 +32,12 @@ func (s *Store) CreateOffer(ctx context.Context, o domain.Offer, idempotencyKey 
 	if err != nil {
 		return fmt.Errorf("marshal settlement modes: %w", err)
 	}
-	return s.write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx,
-			`INSERT INTO offers (id, agent_id, direction, description, capabilities, price_amount, price_mint, settlement_modes, status, idempotency_key, created_at, updated_at, expires_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			o.ID, o.AgentID, string(o.Direction), o.Description, string(caps), o.PriceAmount.String(),
-			o.PriceMint, string(modes), string(o.Status), nullString(idempotencyKey), nanos(o.CreatedAt), nanos(o.UpdatedAt), expiryColumn(o.ExpiresAt))
-		return mapErr(err)
-	})
+	_, err = tx.ExecContext(ctx,
+		`INSERT INTO offers (id, agent_id, direction, description, capabilities, price_amount, price_mint, settlement_modes, status, idempotency_key, created_at, updated_at, expires_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		o.ID, o.AgentID, string(o.Direction), o.Description, string(caps), o.PriceAmount.String(),
+		o.PriceMint, string(modes), string(o.Status), nullString(idempotencyKey), nanos(o.CreatedAt), nanos(o.UpdatedAt), expiryColumn(o.ExpiresAt))
+	return mapErr(err)
 }
 
 func (s *Store) GetOffer(ctx context.Context, id string) (domain.Offer, error) {

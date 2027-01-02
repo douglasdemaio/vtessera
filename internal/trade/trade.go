@@ -190,9 +190,6 @@ func (s *Service) WithAcceptanceTTL(ttl time.Duration) *Service {
 	return s
 }
 
-// AcceptanceTTL reports the configured deadline length, zero when there is none.
-func (s *Service) AcceptanceTTL() time.Duration { return s.acceptTTL }
-
 // WithOpenTTL bounds how long a proposed or negotiating trade may sit untouched.
 // Without it an unanswered offer reserves its buyer's budget indefinitely, which
 // is a reservation that never returns rather than a cap.
@@ -200,10 +197,6 @@ func (s *Service) WithOpenTTL(ttl time.Duration) *Service {
 	s.openTTL = ttl
 	return s
 }
-
-// OpenTTL reports the configured open-trade deadline length, zero when there is
-// none.
-func (s *Service) OpenTTL() time.Duration { return s.openTTL }
 
 // Limits returns the active cap policy, or false when caps are not in force.
 func (s *Service) Limits() (limits.Policy, bool) {
