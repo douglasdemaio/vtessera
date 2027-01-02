@@ -445,6 +445,7 @@ is why the fee and mint tests assert the new values rather than the old.
 | `docs/specs/2026-10-10-gateway-forward-design.md` | Approved design (Decisions settled): `agp/route_task` Stage 1, the rendered task envelope, and the deferred Stage 2 relay. Read before touching routing or forwarding. |
 | `docs/seed.md` | Runbook for `vtessera-seed`, the offer seeder that keeps the board stocked. Read before running or deploying it. |
 | `docs/test-vectors/handshake.json` | Fixed handshake sample: throwaway keypair, exact bytes to sign, expected signature. `TestPublishedHandshakeVector` proves the server accepts it. |
+| `docs/specs/2026-12-23-independent-assessment-design.md` | Phase 1 design for `internal/assess`, `cmd/vtessera-assess` and the `assessment` attestation kind. Read before changing the evaluator or record format. |
 
 When changing behaviour, update the relevant document in the same change.
 
