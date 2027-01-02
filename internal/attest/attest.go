@@ -284,6 +284,111 @@ func VerifyProbeAttestedBy(probe Probe, sig Signature, attesterKeyID string) err
 	return Verify(ProbeBytes(probe, sig.SignedAt), sig, attesterKeyID)
 }
 
+// Assessment is the signed statement a dedicated evaluator publishes about one
+// subject on one suite.
+//
+// It intentionally contains no rating and no prose verdict: a rating is a
+// build-time rule over signed counts, so changing the rule changes the rating
+// without changing what the evaluator signed. Numbers are integers or strings,
+// never floats, so two implementations produce the same bytes for the same
+// observation.
+type Assessment struct {
+	RunID           string `json:"runId"`
+	EvaluatorID     string `json:"evaluatorId"`
+	SuiteID         string `json:"suiteId"`
+	SuiteVersion    string `json:"suiteVersion"`
+	SuiteCommitment string `json:"suiteCommitment"`
+	SubjectKind     string `json:"subjectKind"`
+	SubjectID       string `json:"subjectId"`
+	Provider        string `json:"provider"`
+	ModelReported   string `json:"modelReported"`
+	ParamsDigest    string `json:"paramsDigest"`
+	HarnessCommit   string `json:"harnessCommit"`
+	StartedAt       string `json:"startedAt"`
+	FinishedAt      string `json:"finishedAt"`
+	Status          string `json:"status"`
+	Passed          int    `json:"passed"`
+	Failed          int    `json:"failed"`
+	Errored         int    `json:"errored"`
+	MedianLatencyMs int64  `json:"medianLatencyMs"`
+	// CostMicroUSD is an integer string of micro-USD, or "unknown" when the API
+	// returned no usage. The subject's declared prices made the worst case
+	// checkable before the run; this is what the run actually consumed.
+	CostMicroUSD string `json:"costMicroUsd"`
+	CasesDigest  string `json:"casesDigest"`
+}
+
+// AssessmentBytes is the canonical encoding of an assessment statement.
+//
+// Case outcomes live outside the statement, bound by CasesDigest, so a record
+// can publish them without making the signed fields depend on how cases are
+// ordered or rendered in JSON.
+func AssessmentBytes(a Assessment, at time.Time) []byte {
+	enc := newEncoder("assessment", at)
+	enc.field("runId", a.RunID)
+	enc.field("evaluatorId", a.EvaluatorID)
+	enc.field("suiteId", a.SuiteID)
+	enc.field("suiteVersion", a.SuiteVersion)
+	enc.field("suiteCommitment", a.SuiteCommitment)
+	enc.field("subjectKind", a.SubjectKind)
+	enc.field("subjectId", a.SubjectID)
+	enc.field("provider", a.Provider)
+	enc.field("modelReported", a.ModelReported)
+	enc.field("paramsDigest", a.ParamsDigest)
+	enc.field("harnessCommit", a.HarnessCommit)
+	enc.field("startedAt", a.StartedAt)
+	enc.field("finishedAt", a.FinishedAt)
+	enc.field("status", a.Status)
+	enc.field("passed", strconv.Itoa(a.Passed))
+	enc.field("failed", strconv.Itoa(a.Failed))
+	enc.field("errored", strconv.Itoa(a.Errored))
+	enc.field("medianLatencyMs", strconv.FormatInt(a.MedianLatencyMs, 10))
+	enc.field("costMicroUsd", a.CostMicroUSD)
+	enc.field("casesDigest", a.CasesDigest)
+	return enc.bytes()
+}
+
+// SignAssessment signs an assessment with the evaluator's own key.
+//
+// The evaluator ID is the key's public base58, the same identity rule as an
+// agent ID, so a record carries its signer rather than borrowing the
+// marketplace's. Refusing an ill-formed statement here means a record cannot
+// be signed with a status or cost nobody can interpret.
+func (k *SigningKey) SignAssessment(a Assessment, at time.Time) (Signature, error) {
+	if a.EvaluatorID != k.PublicKeyBase58() {
+		return Signature{}, fmt.Errorf("%w: assessment claims evaluator %s but the key is %s",
+			ErrInvalid, a.EvaluatorID, k.PublicKeyBase58())
+	}
+	if a.Status != "complete" && a.Status != "incomplete" {
+		return Signature{}, fmt.Errorf("%w: assessment status must be complete or incomplete, got %q", ErrInvalid, a.Status)
+	}
+	if a.Passed < 0 || a.Failed < 0 || a.Errored < 0 || a.MedianLatencyMs < 0 {
+		return Signature{}, fmt.Errorf("%w: assessment counts and latency must be non-negative", ErrInvalid)
+	}
+	if a.CostMicroUSD != "unknown" {
+		if _, err := strconv.ParseInt(a.CostMicroUSD, 10, 64); err != nil {
+			return Signature{}, fmt.Errorf("%w: costMicroUsd must be an integer string or unknown", ErrInvalid)
+		}
+	}
+	for _, ts := range []string{a.StartedAt, a.FinishedAt} {
+		if _, err := time.Parse(time.RFC3339Nano, ts); err != nil {
+			return Signature{}, fmt.Errorf("%w: assessment timestamp %q is not RFC3339", ErrInvalid, ts)
+		}
+	}
+	return k.Sign(AssessmentBytes(a, at), at)
+}
+
+// VerifyAssessment checks an assessment's self-signature against evaluatorId.
+func VerifyAssessment(a Assessment, sig Signature) error {
+	return Verify(AssessmentBytes(a, sig.SignedAt), sig, a.EvaluatorID)
+}
+
+// VerifyAssessmentAttestedBy checks an assessment against an explicitly trusted
+// evaluator key, so a key found only inside a record is never trusted.
+func VerifyAssessmentAttestedBy(a Assessment, sig Signature, evaluatorKeyID string) error {
+	return Verify(AssessmentBytes(a, sig.SignedAt), sig, evaluatorKeyID)
+}
+
 // Card is the subset of an agent card that is signed.
 //
 // Version is the card's own version string, deliberately included: an agent that

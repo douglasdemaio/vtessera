@@ -1,6 +1,7 @@
 BINARY := bin/vtessera
 SEED_BINARY := bin/vtessera-seed
 SELLER_BINARY := bin/vtessera-seller
+ASSESS_BINARY := bin/vtessera-assess
 PKG := ./...
 GO ?= go
 IMAGE ?= vtessera:local
@@ -18,7 +19,7 @@ MCP_TAG ?= 0.1.0
 # mcp/ is a separate module (see AGENTS.md), so ./... does not reach it. Its checks
 # are wired in here rather than left to memory: a nested module that nothing builds
 # is a module that rots quietly, and this one talks to the service's public API.
-all: fmt vet test build seed-build mcp-fmt mcp-vet mcp-test mcp-build
+all: fmt vet test build seed-build assess-build mcp-fmt mcp-vet mcp-test mcp-build
 
 build:
 	$(GO) build -trimpath -o $(BINARY) ./cmd/vtessera
@@ -32,6 +33,11 @@ seed-build:
 # publishes an offer and answers routed tasks, so it is built and run on its own.
 seller-build:
 	$(GO) build -trimpath -o $(SELLER_BINARY) ./cmd/vtessera-seller
+
+# Separate evaluator binary: it holds its own Ed25519 identity and never writes
+# to the marketplace database.
+assess-build:
+	$(GO) build -trimpath -o $(ASSESS_BINARY) ./cmd/vtessera-assess
 
 run:
 	$(GO) run ./cmd/vtessera --session-secret $(or $(VTESSERA_SESSION_SECRET),0123456789abcdef0123456789abcdef)
